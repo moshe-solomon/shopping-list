@@ -5,49 +5,114 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>רשימת קניות משותפת</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class'
+    };
+  </script>
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen">
-  <div class="max-w-xl mx-auto p-4 pb-20">
-    <!-- כותרת וסטטוס סנכרון -->
-    <header class="flex items-center justify-between bg-white border border-slate-200 rounded-2xl p-4 mb-4 shadow-sm">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold text-lg">
-          🛒
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen text-base sm:text-lg transition-colors duration-200">
+  <div class="max-w-2xl mx-auto p-4 sm:p-5 pb-24">
+    <!-- כותרת, תאריך נוכחי, מצב כהה וקוד חדר -->
+    <header class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 mb-4 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center font-bold text-2xl shrink-0">
+            🛒
+          </div>
+          <div>
+            <div class="flex flex-wrap items-baseline gap-2">
+              <h1 class="font-extrabold text-2xl sm:text-3xl leading-tight">רשימת קניות</h1>
+              <span id="headerDateBadge" class="text-sm sm:text-base font-semibold px-2.5 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                --/--/----
+              </span>
+            </div>
+            <div id="syncStatus" class="text-sm text-amber-600 dark:text-amber-400 font-medium mt-0.5">מתחבר לענן...</div>
+          </div>
         </div>
-        <div>
-          <h1 class="font-bold text-lg leading-tight">רשימת קניות</h1>
-          <div id="syncStatus" class="text-xs text-amber-600 font-medium">מתחבר לענן...</div>
+
+        <div class="flex items-center gap-2">
+          <button
+            id="themeToggleBtn"
+            type="button"
+            title="החלף עיצוב בהיר / כהה"
+            class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-base font-bold transition"
+          >
+            🌙
+          </button>
+          <button
+            id="roomBtn"
+            type="button"
+            class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-base font-bold transition"
+          >
+            קוד: <span id="roomCodeLabel">---</span>
+          </button>
+          <button
+            id="copyRoomBtn"
+            type="button"
+            class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm sm:text-base font-semibold transition"
+          >
+            העתק
+          </button>
         </div>
       </div>
 
-      <div class="flex items-center gap-2">
-        <button id="roomBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-semibold">
-          קוד: <span id="roomCodeLabel">---</span>
-        </button>
-        <button id="copyRoomBtn" type="button" class="px-2.5 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs">
-          העתק
-        </button>
+      <!-- סרגל תאריכון ושמירת היסטוריה לפי תאריך -->
+      <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2 flex-wrap">
+          <label for="datePickerInput" class="text-sm sm:text-base font-bold text-slate-700 dark:text-slate-300">
+            📅 תאריך:
+          </label>
+          <input
+            id="datePickerInput"
+            type="date"
+            class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-base font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          />
+          <button
+            id="todayBtn"
+            type="button"
+            class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-sm sm:text-base font-semibold transition"
+          >
+            היום
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button
+            id="saveSnapshotBtn"
+            type="button"
+            class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm sm:text-base font-bold shadow-sm transition"
+          >
+            💾 שמור רשימה לתאריך
+          </button>
+        </div>
+      </div>
+
+      <!-- תאריכים שמורים לבחירה מהירה -->
+      <div id="savedDatesWrap" class="hidden pt-2">
+        <div class="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400 mb-1.5">תאריכים שמורים (לחץ להצגה):</div>
+        <div id="savedDatesList" class="flex gap-2 overflow-x-auto pb-1"></div>
       </div>
     </header>
 
     <!-- טופס הוספת פריט -->
-    <form id="addForm" class="bg-white border border-slate-200 rounded-2xl p-4 mb-4 shadow-sm space-y-3">
+    <form id="addForm" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 mb-4 shadow-sm space-y-3.5">
       <input
         id="itemName"
         type="text"
         required
         placeholder="מה צריך לקנות? (למשל: חלב, עגבניות)"
-        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+        class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 text-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
       />
 
-      <div class="grid grid-cols-3 gap-2">
-        <div class="flex items-center justify-between border border-slate-300 rounded-xl px-2">
-          <button id="decQty" type="button" class="w-8 h-9 text-lg font-bold text-slate-700">-</button>
-          <span id="qtyValue" class="font-bold">1</span>
-          <button id="incQty" type="button" class="w-8 h-9 text-lg font-bold text-slate-700">+</button>
+      <div class="grid grid-cols-3 gap-2.5">
+        <div class="flex items-center justify-between border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl px-2.5">
+          <button id="decQty" type="button" class="w-9 h-11 text-2xl font-bold text-slate-700 dark:text-slate-200">-</button>
+          <span id="qtyValue" class="font-extrabold text-lg sm:text-xl">1</span>
+          <button id="incQty" type="button" class="w-9 h-11 text-2xl font-bold text-slate-700 dark:text-slate-200">+</button>
         </div>
 
-        <select id="itemUnit" class="px-2.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+        <select id="itemUnit" class="px-3 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-base font-medium">
           <option value="יח'">יח'</option>
           <option value='ק"ג'>ק"ג</option>
           <option value="גרם">גרם</option>
@@ -56,7 +121,7 @@
           <option value="בקבוק">בקבוק</option>
         </select>
 
-        <select id="itemCategory" class="px-2.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+        <select id="itemCategory" class="px-3 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-base font-medium">
           <option value="שונות">📦 שונות</option>
           <option value="פירות וירקות">🥦 פירות וירקות</option>
           <option value="מוצרי חלב">🧀 מוצרי חלב</option>
@@ -68,32 +133,32 @@
 
       <button
         type="submit"
-        class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm transition"
+        class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-lg sm:text-xl font-extrabold shadow-sm transition"
       >
         + הוסף לרשימה
       </button>
     </form>
 
     <!-- סינון קטגוריות -->
-    <div id="categoryFilter" class="flex gap-2 overflow-x-auto pb-2 mb-3"></div>
+    <div id="categoryFilter" class="flex gap-2 overflow-x-auto pb-2 mb-4"></div>
 
     <!-- פריטים לרכישה -->
     <section class="mb-6">
-      <div class="flex items-center justify-between mb-2">
-        <h2 class="font-bold text-slate-800">לרכישה (<span id="activeCount">0</span>)</h2>
+      <div class="flex items-center justify-between mb-2.5">
+        <h2 class="font-extrabold text-xl text-slate-800 dark:text-slate-100">לרכישה (<span id="activeCount">0</span>)</h2>
       </div>
-      <ul id="activeList" class="space-y-2"></ul>
+      <ul id="activeList" class="space-y-2.5"></ul>
     </section>
 
     <!-- פריטים שנרכשו -->
     <section>
-      <div class="flex items-center justify-between mb-2">
-        <h2 class="font-bold text-slate-600">נרכשו (<span id="doneCount">0</span>)</h2>
-        <button id="clearDoneBtn" type="button" class="text-xs text-rose-600 hover:underline font-medium">
+      <div class="flex items-center justify-between mb-2.5">
+        <h2 class="font-extrabold text-xl text-slate-600 dark:text-slate-400">נרכשו (<span id="doneCount">0</span>)</h2>
+        <button id="clearDoneBtn" type="button" class="text-sm sm:text-base text-rose-600 dark:text-rose-400 hover:underline font-bold">
           נקה פריטים שנקנו
         </button>
       </div>
-      <ul id="doneList" class="space-y-2 opacity-80"></ul>
+      <ul id="doneList" class="space-y-2.5 opacity-85"></ul>
     </section>
   </div>
 
@@ -106,10 +171,11 @@
       set,
       update,
       remove,
-      onValue
+      onValue,
+      get
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-		// החלף את הערכים הבאים בפרטי הפרויקט שלך מתוך Firebase Console -> Project settings
+    // החלף את הערכים הבאים בפרטי הפרויקט שלך מתוך Firebase Console -> Project settings
 	const firebaseConfig = {
 	  apiKey: "AIzaSyApmd6B629MG77JhktYOxPsp6X6SCksebc",
 	  authDomain: "shopping-list-sync-27550.firebaseapp.com",
@@ -122,9 +188,16 @@
 
 
     const syncStatusEl = document.getElementById("syncStatus");
+    const headerDateBadge = document.getElementById("headerDateBadge");
+    const themeToggleBtn = document.getElementById("themeToggleBtn");
     const roomCodeLabel = document.getElementById("roomCodeLabel");
     const roomBtn = document.getElementById("roomBtn");
     const copyRoomBtn = document.getElementById("copyRoomBtn");
+    const datePickerInput = document.getElementById("datePickerInput");
+    const todayBtn = document.getElementById("todayBtn");
+    const saveSnapshotBtn = document.getElementById("saveSnapshotBtn");
+    const savedDatesWrap = document.getElementById("savedDatesWrap");
+    const savedDatesList = document.getElementById("savedDatesList");
     const addForm = document.getElementById("addForm");
     const itemNameInput = document.getElementById("itemName");
     const qtyValueEl = document.getElementById("qtyValue");
@@ -142,9 +215,48 @@
     let qty = 1;
     let selectedCategory = "הכל";
     let itemsMap = {};
+    let savedDatesMap = {};
     let unsubscribeRoom = null;
+    let unsubscribeHistory = null;
 
     const categories = ["הכל", "פירות וירקות", "מוצרי חלב", "מאפים", "בשר ודגים", "ניקיון", "שונות"];
+
+    // עיצוב כהה / בהיר
+    function applyTheme(theme) {
+      const isDark = theme === "dark";
+      document.documentElement.classList.toggle("dark", isDark);
+      themeToggleBtn.textContent = isDark ? "☀️" : "🌙";
+      themeToggleBtn.title = isDark ? "עבור לעיצוב בהיר" : "עבור לעיצוב כהה";
+      localStorage.setItem("shopping_theme", isDark ? "dark" : "light");
+    }
+
+    const savedTheme = localStorage.getItem("shopping_theme") ||
+      (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    applyTheme(savedTheme);
+
+    themeToggleBtn.addEventListener("click", () => {
+      const isCurrentlyDark = document.documentElement.classList.contains("dark");
+      applyTheme(isCurrentlyDark ? "light" : "dark");
+    });
+
+    // תאריך נוכחי ועיצוב תאריך
+    function getTodayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatDisplayDate(isoStr) {
+      if (!isoStr || !isoStr.includes("-")) return isoStr || "";
+      const [y, m, d] = isoStr.split("-");
+      return `${d}/${m}/${y}`;
+    }
+
+    let selectedDate = getTodayISO();
+    datePickerInput.value = selectedDate;
+    headerDateBadge.textContent = formatDisplayDate(selectedDate);
 
     function getRoomCode() {
       const params = new URLSearchParams(window.location.search);
@@ -160,35 +272,117 @@
 
     if (!firebaseConfig.apiKey || firebaseConfig.apiKey === "YOUR_API_KEY" || !firebaseConfig.databaseURL || firebaseConfig.databaseURL.includes("YOUR_PROJECT_ID")) {
       syncStatusEl.textContent = "חסר firebaseConfig תקין בקוד";
-      syncStatusEl.className = "text-xs text-rose-600 font-semibold";
+      syncStatusEl.className = "text-sm text-rose-600 dark:text-rose-400 font-bold";
     }
 
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
 
-    function subscribeToRoom(roomCode) {
+    function getItemsPath(roomCode, dateIso) {
+      return `shoppingRooms/${roomCode}/listsByDate/${dateIso}/items`;
+    }
+
+    function subscribeToDateList(roomCode, dateIso) {
       if (typeof unsubscribeRoom === "function") {
         unsubscribeRoom();
       }
-      const roomRef = ref(db, `shoppingRooms/${roomCode}/items`);
-      syncStatusEl.textContent = "מסנכרן בזמן אמת...";
-      syncStatusEl.className = "text-xs text-emerald-700 font-medium";
+      headerDateBadge.textContent = formatDisplayDate(dateIso);
+      const roomRef = ref(db, getItemsPath(roomCode, dateIso));
+      syncStatusEl.textContent = `טוען רשימה לתאריך ${formatDisplayDate(dateIso)}...`;
+      syncStatusEl.className = "text-sm text-emerald-700 dark:text-emerald-400 font-medium";
 
       unsubscribeRoom = onValue(
         roomRef,
         (snapshot) => {
           itemsMap = snapshot.val() || {};
-          syncStatusEl.textContent = "מחובר ומסונכרן";
-          syncStatusEl.className = "text-xs text-emerald-700 font-medium";
+          syncStatusEl.textContent = `מחובר ומסונכרן (${formatDisplayDate(dateIso)})`;
+          syncStatusEl.className = "text-sm text-emerald-700 dark:text-emerald-400 font-semibold";
           render();
         },
         (error) => {
           console.error("Firebase Realtime DB error:", error);
           syncStatusEl.textContent = "שגיאת חיבור ל-Firebase";
-          syncStatusEl.className = "text-xs text-rose-600 font-semibold";
+          syncStatusEl.className = "text-sm text-rose-600 dark:text-rose-400 font-bold";
         }
       );
     }
+
+    function subscribeToSavedDates(roomCode) {
+      if (typeof unsubscribeHistory === "function") {
+        unsubscribeHistory();
+      }
+      const savedRef = ref(db, `shoppingRooms/${roomCode}/savedSnapshots`);
+      unsubscribeHistory = onValue(savedRef, (snapshot) => {
+        savedDatesMap = snapshot.val() || {};
+        renderSavedDates();
+      });
+    }
+
+    function renderSavedDates() {
+      const dates = Object.keys(savedDatesMap).sort().reverse();
+      if (dates.length === 0) {
+        savedDatesWrap.classList.add("hidden");
+        savedDatesList.innerHTML = "";
+        return;
+      }
+      savedDatesWrap.classList.remove("hidden");
+      savedDatesList.innerHTML = "";
+
+      dates.forEach((dIso) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        const isCurrent = dIso === selectedDate;
+        btn.className = `px-3 py-1.5 rounded-xl text-sm font-bold whitespace-nowrap border transition ${
+          isCurrent
+            ? "bg-sky-600 text-white border-sky-600"
+            : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700"
+        }`;
+        const count = savedDatesMap[dIso]?.itemCount ?? "";
+        btn.textContent = count !== "" ? `${formatDisplayDate(dIso)} (${count})` : formatDisplayDate(dIso);
+        btn.addEventListener("click", () => {
+          selectedDate = dIso;
+          datePickerInput.value = dIso;
+          subscribeToDateList(currentRoom, selectedDate);
+          renderSavedDates();
+        });
+        savedDatesList.appendChild(btn);
+      });
+    }
+
+    datePickerInput.addEventListener("change", () => {
+      if (!datePickerInput.value) return;
+      selectedDate = datePickerInput.value;
+      subscribeToDateList(currentRoom, selectedDate);
+      renderSavedDates();
+    });
+
+    todayBtn.addEventListener("click", () => {
+      selectedDate = getTodayISO();
+      datePickerInput.value = selectedDate;
+      subscribeToDateList(currentRoom, selectedDate);
+      renderSavedDates();
+    });
+
+    saveSnapshotBtn.addEventListener("click", async () => {
+      const targetDate = datePickerInput.value || getTodayISO();
+      const entries = Object.entries(itemsMap).filter(([, item]) => item && typeof item === "object");
+
+      const snapshotPayload = {
+        savedAt: Date.now(),
+        date: targetDate,
+        itemCount: entries.length,
+        items: itemsMap
+      };
+
+      await set(ref(db, `shoppingRooms/${currentRoom}/savedSnapshots/${targetDate}`), snapshotPayload);
+      await set(ref(db, getItemsPath(currentRoom, targetDate)), itemsMap);
+
+      const origText = saveSnapshotBtn.textContent;
+      saveSnapshotBtn.textContent = `✓ נשמר ל-${formatDisplayDate(targetDate)}`;
+      setTimeout(() => {
+        saveSnapshotBtn.textContent = origText;
+      }, 2000);
+    });
 
     incQtyBtn.addEventListener("click", () => {
       qty += 1;
@@ -213,7 +407,8 @@
       const url = new URL(window.location.href);
       url.searchParams.set("room", currentRoom);
       window.history.replaceState({}, "", url.toString());
-      subscribeToRoom(currentRoom);
+      subscribeToDateList(currentRoom, selectedDate);
+      subscribeToSavedDates(currentRoom);
     });
 
     copyRoomBtn.addEventListener("click", async () => {
@@ -233,7 +428,7 @@
       const name = itemNameInput.value.trim();
       if (!name) return;
 
-      const itemsRef = ref(db, `shoppingRooms/${currentRoom}/items`);
+      const itemsRef = ref(db, getItemsPath(currentRoom, selectedDate));
       const newItemRef = push(itemsRef);
       await set(newItemRef, {
         name,
@@ -252,9 +447,10 @@
 
     clearDoneBtn.addEventListener("click", async () => {
       const updates = {};
+      const basePath = getItemsPath(currentRoom, selectedDate);
       Object.entries(itemsMap).forEach(([id, item]) => {
         if (item && item.done) {
-          updates[`shoppingRooms/${currentRoom}/items/${id}`] = null;
+          updates[`${basePath}/${id}`] = null;
         }
       });
       if (Object.keys(updates).length > 0) {
@@ -268,10 +464,10 @@
         const btn = document.createElement("button");
         btn.type = "button";
         const isActive = selectedCategory === cat;
-        btn.className = `px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
+        btn.className = `px-4 py-2 rounded-full text-sm sm:text-base font-bold whitespace-nowrap border transition ${
           isActive
-            ? "bg-slate-900 text-white border-slate-900"
-            : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
+            ? "bg-slate-900 dark:bg-emerald-600 text-white border-slate-900 dark:border-emerald-600"
+            : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
         }`;
         btn.textContent = cat;
         btn.addEventListener("click", () => {
@@ -283,26 +479,29 @@
     }
 
     function createItemRow(id, item) {
+      const basePath = getItemsPath(currentRoom, selectedDate);
       const li = document.createElement("li");
-      li.className = "flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl p-3 shadow-sm";
+      li.className = "flex items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm";
 
       const left = document.createElement("div");
-      left.className = "flex items-center gap-3 min-w-0 flex-1 cursor-pointer";
+      left.className = "flex items-center gap-3.5 min-w-0 flex-1 cursor-pointer";
 
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
       checkbox.checked = Boolean(item.done);
-      checkbox.className = "w-5 h-5 accent-emerald-600 cursor-pointer";
+      checkbox.className = "w-6 h-6 accent-emerald-600 cursor-pointer shrink-0";
 
       const textWrap = document.createElement("div");
       textWrap.className = "min-w-0";
 
       const title = document.createElement("div");
-      title.className = `font-semibold truncate ${item.done ? "line-through text-slate-400" : "text-slate-900"}`;
+      title.className = `font-bold text-lg sm:text-xl truncate ${
+        item.done ? "line-through text-slate-400 dark:text-slate-500" : "text-slate-900 dark:text-slate-100"
+      }`;
       title.textContent = item.name;
 
       const meta = document.createElement("div");
-      meta.className = "text-xs text-slate-500";
+      meta.className = "text-sm sm:text-base text-slate-500 dark:text-slate-400 font-medium";
       meta.textContent = `${item.qty} ${item.unit} · ${item.category}`;
 
       textWrap.appendChild(title);
@@ -311,45 +510,45 @@
       left.appendChild(textWrap);
 
       left.addEventListener("click", async () => {
-        await update(ref(db, `shoppingRooms/${currentRoom}/items/${id}`), {
+        await update(ref(db, `${basePath}/${id}`), {
           done: !Boolean(item.done)
         });
       });
 
       const controls = document.createElement("div");
-      controls.className = "flex items-center gap-1";
+      controls.className = "flex items-center gap-1.5 shrink-0";
 
       const minusBtn = document.createElement("button");
       minusBtn.type = "button";
-      minusBtn.className = "w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-sm";
+      minusBtn.className = "w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-extrabold text-lg";
       minusBtn.textContent = "-";
       minusBtn.addEventListener("click", async (e) => {
         e.stopPropagation();
         const nextQty = (Number(item.qty) || 1) - 1;
         if (nextQty <= 0) {
-          await remove(ref(db, `shoppingRooms/${currentRoom}/items/${id}`));
+          await remove(ref(db, `${basePath}/${id}`));
         } else {
-          await update(ref(db, `shoppingRooms/${currentRoom}/items/${id}`), { qty: nextQty });
+          await update(ref(db, `${basePath}/${id}`), { qty: nextQty });
         }
       });
 
       const plusBtn = document.createElement("button");
       plusBtn.type = "button";
-      plusBtn.className = "w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-sm";
+      plusBtn.className = "w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-extrabold text-lg";
       plusBtn.textContent = "+";
       plusBtn.addEventListener("click", async (e) => {
         e.stopPropagation();
         const nextQty = (Number(item.qty) || 1) + 1;
-        await update(ref(db, `shoppingRooms/${currentRoom}/items/${id}`), { qty: nextQty });
+        await update(ref(db, `${basePath}/${id}`), { qty: nextQty });
       });
 
       const delBtn = document.createElement("button");
       delBtn.type = "button";
-      delBtn.className = "w-7 h-7 rounded-lg text-rose-600 hover:bg-rose-50 font-bold text-sm";
+      delBtn.className = "w-9 h-9 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 font-extrabold text-lg";
       delBtn.textContent = "✕";
       delBtn.addEventListener("click", async (e) => {
         e.stopPropagation();
-        await remove(ref(db, `shoppingRooms/${currentRoom}/items/${id}`));
+        await remove(ref(db, `${basePath}/${id}`));
       });
 
       controls.appendChild(minusBtn);
@@ -389,7 +588,8 @@
       doneCountEl.textContent = String(doneNum);
     }
 
-    subscribeToRoom(currentRoom);
+    subscribeToDateList(currentRoom, selectedDate);
+    subscribeToSavedDates(currentRoom);
   </script>
 </body>
 </html>
