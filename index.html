@@ -339,11 +339,19 @@
         }`;
         const count = savedDatesMap[dIso]?.itemCount ?? "";
         btn.textContent = count !== "" ? `${formatDisplayDate(dIso)} (${count})` : formatDisplayDate(dIso);
-        btn.addEventListener("click", () => {
+        btn.addEventListener("click", async () => {
           selectedDate = dIso;
           datePickerInput.value = dIso;
+          headerDateBadge.textContent = formatDisplayDate(dIso);
           subscribeToDateList(currentRoom, selectedDate);
           renderSavedDates();
+
+          const currentSnap = await get(ref(db, getItemsPath(currentRoom, dIso)));
+          if (!currentSnap.exists() && savedDatesMap[dIso]?.items) {
+            itemsMap = savedDatesMap[dIso].items || {};
+            await set(ref(db, getItemsPath(currentRoom, dIso)), itemsMap);
+            render();
+          }
         });
         savedDatesList.appendChild(btn);
       });
@@ -375,7 +383,9 @@
       };
 
       await set(ref(db, `shoppingRooms/${currentRoom}/savedSnapshots/${targetDate}`), snapshotPayload);
-      await set(ref(db, getItemsPath(currentRoom, targetDate)), itemsMap);
+      if (entries.length > 0) {
+        await set(ref(db, getItemsPath(currentRoom, targetDate)), itemsMap);
+      }
 
       const origText = saveSnapshotBtn.textContent;
       saveSnapshotBtn.textContent = `✓ נשמר ל-${formatDisplayDate(targetDate)}`;
