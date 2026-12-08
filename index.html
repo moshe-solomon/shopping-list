@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>רשימת קניות משותפת</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Heebo & Inter for crisp Hebrew typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Heebo', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#ecfdf5',
+                            100: '#d1fae5',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom smooth transitions & scrollbar hiding for mobile polish */
+        body {
+            font-family: 'Heebo', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-item {
+            animation: slideIn 0.2s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col selection:bg-emerald-100 selection:text-emerald-900">
+
+    <!-- Top App Header -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
+        <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between gap-2">
+            <!-- App Title & Sync Status -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-md shadow-emerald-500/20 shrink-0">
+                    <i data-lucide="shopping-cart" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-extrabold text-slate-900 leading-tight">רשימת קניות</h1>
+                    <div class="flex items-center gap-1.5 text-xs font-medium" id="sync-status-container">
+                        <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                        <span id="sync-text" class="text-slate-500">מתחבר לענן...</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Room / Shared Code Pill -->
+            <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-2xl border border-slate-200/70">
+                <button id="open-room-modal-btn" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition shadow-xs text-xs font-bold" title="החלף או הצטרף לרשימה">
+                    <i data-lucide="users" class="w-3.5 h-3.5 text-emerald-600"></i>
+                    <span>קוד: <span id="current-room-display" class="font-mono tracking-wider text-emerald-700">---</span></span>
+                </button>
+                <button id="copy-room-btn" class="p-1.5 rounded-xl text-slate-500 hover:text-emerald-600 hover:bg-white transition" title="העתק קוד לשיתוף">
+                    <i data-lucide="copy" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-lg w-full mx-auto px-4 pt-4 pb-28 flex flex-col gap-5">
+
+        <!-- Add Product Card -->
+        <section class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80">
+            <form id="add-product-form" class="flex flex-col gap-3">
+                <!-- Product Name Input -->
+                <div class="relative">
+                    <input 
+                        type="text" 
+                        id="product-name" 
+                        placeholder="מה צריך לקנות? (למשל: חלב, עגבניות...)" 
+                        required
+                        autocomplete="off"
+                        class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-base font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition"
+                    >
+                </div>
+
+                <!-- Quantity, Unit & Category Row -->
+                <div class="grid grid-cols-12 gap-2">
+                    <!-- Quantity Stepper -->
+                    <div class="col-span-5 flex items-center justify-between bg-slate-50 border border-slate-200 rounded-2xl p-1">
+                        <button type="button" id="form-qty-minus" class="w-9 h-9 rounded-xl bg-white text-slate-600 hover:text-emerald-600 hover:bg-emerald-50 flex items-center justify-center shadow-2xs active:scale-95 transition">
+                            <i data-lucide="minus" class="w-4 h-4"></i>
+                        </button>
+                        <input 
+                            type="number" 
+                            id="product-qty" 
+                            value="1" 
+                            min="0.1" 
+                            step="any"
+                            aria-label="כמות"
+                            class="w-12 text-center bg-transparent font-bold text-slate-800 text-sm focus:outline-none"
+                        >
+                        <button type="button" id="form-qty-plus" class="w-9 h-9 rounded-xl bg-white text-slate-600 hover:text-emerald-600 hover:bg-emerald-50 flex items-center justify-center shadow-2xs active:scale-95 transition">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+
+                    <!-- Unit Selector -->
+                    <div class="col-span-3">
+                        <select id="product-unit" aria-label="יחידת מידה" class="w-full h-full bg-slate-50 border border-slate-200 rounded-2xl px-2.5 py-2.5 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500">
+                            <option value="יח'">יח'</option>
+                            <option value='ק"ג'>ק"ג</option>
+                            <option value="גרם">גרם</option>
+                            <option value="ליטר">ליטר</option>
+                            <option value="מארז">מארז</option>
+                            <option value="בקבוק">בקבוק</option>
+                        </select>
+                    </div>
+
+                    <!-- Category Selector -->
+                    <div class="col-span-4">
+                        <select id="product-category" aria-label="קטגוריה" class="w-full h-full bg-slate-50 border border-slate-200 rounded-2xl px-2.5 py-2.5 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500">
+                            <option value="פירות וירקות">🥦 ירקות ופירות</option>
+                            <option value="מוצרי חלב">🧀 מוצרי חלב</option>
+                            <option value="מאפים">🥖 מאפים</option>
+                            <option value="בשר ודגים">🥩 בשר ודגים</option>
+                            <option value="ניקיון">🧼 ניקיון</option>
+                            <option value="שונות" selected>📦 שונות</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Submit Button -->
+                <button 
+                    type="submit" 
+                    id="add-btn"
+                    class="w-full bg-gradient-to-l from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold py-3 px-4 rounded-2xl shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 active:scale-[0.99] transition cursor-pointer"
+                >
+                    <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                    <span>הוסף לרשימה</span>
+                </button>
+            </form>
+        </section>
+
+        <!-- Category Filter Chips -->
+        <section class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5" id="category-filters">
+            <button data-filter="ALL" class="filter-chip active shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-800 text-white shadow-xs transition">
+                הכל (<span id="count-all">0</span>)
+            </button>
+            <button data-filter="פירות וירקות" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition">
+                🥦 פירות וירקות
+            </button>
+            <button data-filter="מוצרי חלב" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition">
+                🧀 מוצרי חלב
+            </button>
+            <button data-filter="מאפים" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition">
+                🥖 מאפים
+            </button>
+            <button data-filter="בשר ודגים" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition">
+                🥩 בשר ודגים
+            </button>
+            <button data-filter="ניקיון" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition">
+                🧼 ניקיון
+            </button>
+            <button data-filter="שונות" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition">
+                📦 שונות
+            </button>
+        </section>
+
+        <!-- Active Shopping List Section -->
+        <section class="flex flex-col gap-2.5">
+            <div class="flex items-center justify-between px-1">
+                <h2 class="text-sm font-bold text-slate-500 flex items-center gap-1.5">
+                    <span>לרכישה</span>
+                    <span id="to-buy-badge" class="bg-emerald-100 text-emerald-800 text-xs font-extrabold px-2 py-0.5 rounded-full">0</span>
+                </h2>
+            </div>
+
+            <!-- Loading Skeleton / Empty State -->
+            <div id="empty-state" class="hidden bg-white/70 border border-dashed border-slate-300 rounded-3xl p-8 text-center flex flex-col items-center justify-center gap-2">
+                <div class="w-14 h-14 rounded-full bg-emerald-50 text-emerald-500 flex items-center justify-center mb-1">
+                    <i data-lucide="sparkles" class="w-7 h-7"></i>
+                </div>
+                <p class="font-bold text-slate-700 text-base">הרשימה ריקה כרגע</p>
+                <p class="text-xs text-slate-400 max-w-xs">הוסיפו מוצרים למעלה, והם יופיעו מיד גם בטלפון השני המחובר לאותו קוד רשימה.</p>
+            </div>
+
+            <!-- Unpurchased Items Container -->
+            <ul id="active-items-list" class="flex flex-col gap-2.5"></ul>
+        </section>
+
+        <!-- Purchased Items Section -->
+        <section id="purchased-section" class="hidden flex-col gap-2.5 mt-2 pt-4 border-t border-slate-200/80">
+            <div class="flex items-center justify-between px-1">
+                <h2 class="text-sm font-bold text-slate-400 flex items-center gap-1.5">
+                    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500"></i>
+                    <span>נרכשו</span>
+                    <span id="purchased-badge" class="bg-slate-200 text-slate-600 text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+                </h2>
+                <button id="clear-purchased-btn" class="text-xs font-bold text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-2.5 py-1 rounded-xl transition flex items-center gap-1">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    <span>נקה פריטים שנקנו</span>
+                </button>
+            </div>
+
+            <!-- Purchased Items Container -->
+            <ul id="purchased-items-list" class="flex flex-col gap-2"></ul>
+        </section>
+
+    </main>
+
+    <!-- Room Management Modal (Custom UI instead of alert/prompt) -->
+    <div id="room-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 flex flex-col gap-5 animate-item">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                        <i data-lucide="share-2" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-extrabold text-slate-900 text-lg">חיבור בין טלפונים</h3>
+                        <p class="text-xs text-slate-500">שתפו קוד רשימה לסנכרון בזמן אמת</p>
+                    </div>
+                </div>
+                <button id="close-room-modal-btn" class="p-2 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Current Room Share Box -->
+            <div class="bg-emerald-50/80 border border-emerald-200/80 rounded-2xl p-4 flex flex-col items-center text-center gap-2">
+                <span class="text-xs font-semibold text-emerald-800">הקוד הפעיל שלך כרגע:</span>
+                <div class="flex items-center gap-2">
+                    <span id="modal-room-code" class="text-2xl font-mono font-extrabold tracking-widest text-emerald-700 bg-white px-4 py-1.5 rounded-xl border border-emerald-200 shadow-2xs">---</span>
+                    <button id="modal-copy-btn" class="p-2.5 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm active:scale-95 transition" title="העתק קוד">
+                        <i data-lucide="copy" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <p class="text-[11px] text-emerald-700/80 mt-1">שלחו קוד זה לאדם השני כדי שיזין אותו בטלפון שלו</p>
+            </div>
+
+            <!-- Join Another Room Form -->
+            <form id="join-room-form" class="flex flex-col gap-2.5">
+                <label for="room-code-input" class="text-xs font-bold text-slate-700">הצטרפות לרשימה קיימת (הזן קוד בן 4–6 תווים):</label>
+                <div class="flex gap-2">
+                    <input 
+                        type="text" 
+                        id="room-code-input" 
+                        maxlength="6" 
+                        placeholder="למשל: SHOP1"
+                        class="flex-1 bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-center font-mono font-bold uppercase tracking-widest text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500"
+                    >
+                    <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white font-bold px-5 py-2.5 rounded-2xl text-sm transition active:scale-95">
+                        התחבר
+                    </button>
+                </div>
+            </form>
+
+            <!-- Generate New Private Room Button -->
+            <div class="pt-2 border-t border-slate-100 flex justify-center">
+                <button type="button" id="new-room-btn" class="text-xs font-bold text-emerald-600 hover:text-emerald-700 flex items-center gap-1.5 py-1">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                    <span>צור קוד רשימה חדש לגמרי</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Banner -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-4 transition-all duration-300">
+        <div class="bg-slate-900/95 text-white text-xs font-bold px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2 backdrop-blur-md">
+            <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+            <span id="toast-message">הפעולה בוצעה בהצלחה</span>
+        </div>
+    </div>
+
+    <!-- Firebase & Application Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { 
+            getFirestore, 
+            collection, 
+            doc, 
+            addDoc, 
+            updateDoc, 
+            deleteDoc, 
+            onSnapshot, 
+            serverTimestamp 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        // Category icon & badge color mapping
+        const CATEGORY_META = {
+            'פירות וירקות': { emoji: '🥦', bg: 'bg-green-50', text: 'text-green-700', border: 'border-green-200/70' },
+            'מוצרי חלב': { emoji: '🧀', bg: 'bg-sky-50', text: 'text-sky-700', border: 'border-sky-200/70' },
+            'מאפים': { emoji: '🥖', bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200/70' },
+            'בשר ודגים': { emoji: '🥩', bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200/70' },
+            'ניקיון': { emoji: '🧼', bg: 'bg-indigo-50', text: 'text-indigo-700', border: 'border-indigo-200/70' },
+            'שונות': { emoji: '📦', bg: 'bg-slate-100', text: 'text-slate-700', border: 'border-slate-200/70' }
+        };
+
+        // App State
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let unsubscribeSnapshot = null;
+        let allItems = [];
+        let activeFilter = 'ALL';
+
+        // Determine initial room code from URL hash (?room=XXXX or #XXXX) or default shared room "HOME1"
+        function getInitialRoomCode() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const paramRoom = urlParams.get('room');
+            if (paramRoom && /^[A-Z0-9]{4,6}$/i.test(paramRoom.trim())) {
+                return paramRoom.trim().toUpperCase();
+            }
+            const hashRoom = window.location.hash.replace('#', '').trim();
+            if (hashRoom && /^[A-Z0-9]{4,6}$/i.test(hashRoom)) {
+                return hashRoom.toUpperCase();
+            }
+            return 'HOME1';
+        }
+
+        let currentRoomCode = getInitialRoomCode();
+
+        // DOM Elements
+        const syncDot = document.getElementById('sync-dot');
+        const syncText = document.getElementById('sync-text');
+        const currentRoomDisplay = document.getElementById('current-room-display');
+        const modalRoomCode = document.getElementById('modal-room-code');
+        const activeItemsList = document.getElementById('active-items-list');
+        const purchasedItemsList = document.getElementById('purchased-items-list');
+        const purchasedSection = document.getElementById('purchased-section');
+        const emptyState = document.getElementById('empty-state');
+        const countAllEl = document.getElementById('count-all');
+        const toBuyBadge = document.getElementById('to-buy-badge');
+        const purchasedBadge = document.getElementById('purchased-badge');
+
+        // UI Helper: Show Toast Notification
+        let toastTimeout = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toast-message');
+            toastMessage.textContent = msg;
+            toast.classList.remove('opacity-0', 'translate-y-4');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', 'translate-y-4');
+            }, 2600);
+        }
+
+        // UI Helper: Update Sync Status Indicator
+        function setSyncStatus(state, message) {
+            syncText.textContent = message;
+            syncDot.className = 'w-2 h-2 rounded-full';
+            if (state === 'connected') {
+                syncDot.classList.add('bg-emerald-500');
+                syncText.className = 'text-emerald-700 font-semibold';
+            } else if (state === 'connecting') {
+                syncDot.classList.add('bg-amber-400', 'animate-pulse');
+                syncText.className = 'text-slate-500';
+            } else {
+                syncDot.classList.add('bg-rose-500');
+                syncText.className = 'text-rose-600 font-semibold';
+            }
+        }
+
+        // UI Helper: Update displayed Room Code & URL hash for easy bookmarking/sharing
+        function updateRoomDisplay(code) {
+            currentRoomCode = code.toUpperCase();
+            currentRoomDisplay.textContent = currentRoomCode;
+            modalRoomCode.textContent = currentRoomCode;
+            try {
+                window.history.replaceState(null, '', `#${currentRoomCode}`);
+            } catch (e) {
+                // Ignore history API restrictions in sandboxed iframes
+            }
+        }
+
+        // Clipboard Copy Helper (using document.execCommand for iframe compatibility)
+        function copyRoomCode() {
+            const textToCopy = currentRoomCode;
+            const tempInput = document.createElement('input');
+            tempInput.value = textToCopy;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            tempInput.setSelectionRange(0, 99999);
+            try {
+                document.execCommand('copy');
+                showToast(`קוד הרשימה "${textToCopy}" הועתק! שלחו אותו לטלפון השני`);
+            } catch (err) {
+                showToast(`קוד הרשימה שלך: ${textToCopy}`);
+            }
+            document.body.removeChild(tempInput);
+        }
+
+        // Firebase Initialization & Real-time Subscription
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+        async function initFirebase() {
+            try {
+                setSyncStatus('connecting', 'מתחבר לסנכרון חי...');
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // Mandatory Auth Rule: sign in BEFORE subscribing to Firestore
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                currentUser = auth.currentUser;
+
+                updateRoomDisplay(currentRoomCode);
+                subscribeToRoom(currentRoomCode);
+            } catch (error) {
+                console.error("Firebase init error:", error);
+                setSyncStatus('error', 'שגיאת חיבור לענן');
+                showToast('אירעה שגיאה בהתחברות לשירות הסנכרון');
+            }
+        }
+
+        // Get Firestore collection reference following Strict Path Rule
+        function getRoomCollectionRef(roomCode) {
+            // Public shared path so two phones on different devices/accounts can sync the same room
+            return collection(db, 'artifacts', appId, 'public', 'data', `shopping_room_${roomCode}`);
+        }
+
+        // Subscribe to real-time updates for a specific Room Code
+        function subscribeToRoom(roomCode) {
+            if (!currentUser || !db) return;
+
+            if (unsubscribeSnapshot) {
+                unsubscribeSnapshot();
+                unsubscribeSnapshot = null;
+            }
+
+            setSyncStatus('connecting', 'טוען רשימה...');
+            const roomCol = getRoomCollectionRef(roomCode);
+
+            // Simple collection query (no orderBy/where indexes required; sorting done in memory)
+            unsubscribeSnapshot = onSnapshot(
+                roomCol,
+                (snapshot) => {
+                    const items = [];
+                    snapshot.forEach((docSnap) => {
+                        items.push({ id: docSnap.id, ...docSnap.data() });
+                    });
+
+                    // Sort in JavaScript memory by createdAt ascending
+                    items.sort((a, b) => {
+                        const tA = a.createdAt?.toMillis ? a.createdAt.toMillis() : (a.localCreated || 0);
+                        const tB = b.createdAt?.toMillis ? b.createdAt.toMillis() : (b.localCreated || 0);
+                        return tB - tA; // Newest first
+                    });
+
+                    allItems = items;
+                    setSyncStatus('connected', 'מסונכרן בזמן אמת');
+                    renderList();
+                },
+                (error) => {
+                    console.error("Snapshot error:", error);
+                    setSyncStatus('error', 'שגיאת סנכרון');
+                }
+            );
+        }
+
+        // Render Shopping List UI
+        function renderList() {
+            const filteredItems = activeFilter === 'ALL' 
+                ? allItems 
+                : allItems.filter(item => item.category === activeFilter);
+
+            const unpurchased = filteredItems.filter(item => !item.purchased);
+            const purchased = filteredItems.filter(item => item.purchased);
+
+            // Update counters
+            countAllEl.textContent = allItems.filter(i => !i.purchased).length;
+            toBuyBadge.textContent = unpurchased.length;
+            purchasedBadge.textContent = purchased.length;
+
+            // Toggle Empty State
+            if (unpurchased.length === 0) {
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            // Render Unpurchased Items
+            activeItemsList.innerHTML = '';
+            unpurchased.forEach(item => {
+                activeItemsList.appendChild(createProductCard(item));
+            });
+
+            // Render Purchased Items
+            if (purchased.length > 0) {
+                purchasedSection.classList.remove('hidden');
+                purchasedSection.classList.add('flex');
+                purchasedItemsList.innerHTML = '';
+                purchased.forEach(item => {
+                    purchasedItemsList.appendChild(createProductCard(item));
+                });
+            } else {
+                purchasedSection.classList.add('hidden');
+                purchasedSection.classList.remove('flex');
+                purchasedItemsList.innerHTML = '';
+            }
+
+            lucide.createIcons();
+        }
+
+        // Build individual Product Item Card DOM element
+        function createProductCard(item) {
+            const li = document.createElement('li');
+            const isPurchased = Boolean(item.purchased);
+            const catMeta = CATEGORY_META[item.category] || CATEGORY_META['שונות'];
+
+            li.className = `animate-item rounded-2xl p-3.5 border transition-all flex items-center justify-between gap-3 ${
+                isPurchased 
+                    ? 'bg-slate-100/80 border-slate-200/70 opacity-75' 
+                    : 'bg-white border-slate-200/90 shadow-xs hover:border-emerald-300'
+            }`;
+
+            // Left/Start side: Checkbox + Product Info
+            const infoWrapper = document.createElement('div');
+            infoWrapper.className = 'flex items-center gap-3 flex-1 min-w-0 cursor-pointer select-none';
+            infoWrapper.onclick = () => toggleItemPurchased(item.id, !isPurchased);
+
+            const checkboxBtn = document.createElement('button');
+            checkboxBtn.type = 'button';
+            checkboxBtn.setAttribute('aria-label', isPurchased ? 'סמן כלא נקנה' : 'סמן כנקנה');
+            checkboxBtn.className = `w-6 h-6 rounded-xl flex items-center justify-center shrink-0 transition ${
+                isPurchased 
+                    ? 'bg-emerald-500 text-white shadow-xs' 
+                    : 'border-2 border-slate-300 bg-slate-50 hover:border-emerald-500'
+            }`;
+            if (isPurchased) {
+                checkboxBtn.innerHTML = `<i data-lucide="check" class="w-4 h-4 stroke-[3]"></i>`;
+            }
+
+            const textGroup = document.createElement('div');
+            textGroup.className = 'flex flex-col min-w-0';
+
+            const nameEl = document.createElement('span');
+            nameEl.className = `text-base font-bold truncate transition ${
+                isPurchased ? 'line-through text-slate-400' : 'text-slate-900'
+            }`;
+            nameEl.textContent = item.name;
+
+            const metaRow = document.createElement('div');
+            metaRow.className = 'flex items-center gap-1.5 mt-0.5';
+
+            const catBadge = document.createElement('span');
+            catBadge.className = `inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-lg border ${catMeta.bg} ${catMeta.text} ${catMeta.border}`;
+            catBadge.textContent = `${catMeta.emoji} ${item.category || 'שונות'}`;
+
+            metaRow.appendChild(catBadge);
+            textGroup.appendChild(nameEl);
+            textGroup.appendChild(metaRow);
+
+            infoWrapper.appendChild(checkboxBtn);
+            infoWrapper.appendChild(textGroup);
+
+            // Right/End side: Quantity Controls + Delete Button
+            const controlsWrapper = document.createElement('div');
+            controlsWrapper.className = 'flex items-center gap-2 shrink-0';
+
+            // Quantity Adjuster Pill
+            const qtyPill = document.createElement('div');
+            qtyPill.className = `flex items-center gap-1 rounded-xl p-1 border ${
+                isPurchased ? 'bg-slate-200/60 border-slate-200' : 'bg-slate-50 border-slate-200/90'
+            }`;
+
+            const minusBtn = document.createElement('button');
+            minusBtn.type = 'button';
+            minusBtn.title = 'הפחת כמות';
+            minusBtn.className = 'w-7 h-7 rounded-lg bg-white text-slate-600 hover:text-emerald-600 hover:bg-emerald-50 flex items-center justify-center shadow-2xs active:scale-90 transition';
+            minusBtn.innerHTML = `<i data-lucide="minus" class="w-3.5 h-3.5"></i>`;
+            minusBtn.onclick = (e) => {
+                e.stopPropagation();
+                updateItemQuantity(item.id, item.quantity, -1);
+            };
+
+            const qtyLabel = document.createElement('span');
+            qtyLabel.className = 'px-1.5 text-xs font-extrabold text-slate-800 min-w-[3.2rem] text-center';
+            qtyLabel.textContent = `${item.quantity} ${item.unit || "יח'"}`;
+
+            const plusBtn = document.createElement('button');
+            plusBtn.type = 'button';
+            plusBtn.title = 'הוסף כמות';
+            plusBtn.className = 'w-7 h-7 rounded-lg bg-white text-slate-600 hover:text-emerald-600 hover:bg-emerald-50 flex items-center justify-center shadow-2xs active:scale-90 transition';
+            plusBtn.innerHTML = `<i data-lucide="plus" class="w-3.5 h-3.5"></i>`;
+            plusBtn.onclick = (e) => {
+                e.stopPropagation();
+                updateItemQuantity(item.id, item.quantity, 1);
+            };
+
+            qtyPill.appendChild(minusBtn);
+            qtyPill.appendChild(qtyLabel);
+            qtyPill.appendChild(plusBtn);
+
+            // Delete Button
+            const deleteBtn = document.createElement('button');
+            deleteBtn.type = 'button';
+            deleteBtn.title = 'מחק מוצר';
+            deleteBtn.className = 'w-8 h-8 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition active:scale-90';
+            deleteBtn.innerHTML = `<i data-lucide="trash-2" class="w-4 h-4"></i>`;
+            deleteBtn.onclick = (e) => {
+                e.stopPropagation();
+                deleteItem(item.id);
+            };
+
+            controlsWrapper.appendChild(qtyPill);
+            controlsWrapper.appendChild(deleteBtn);
+
+            li.appendChild(infoWrapper);
+            li.appendChild(controlsWrapper);
+
+            return li;
+        }
+
+        // Firestore Actions
+        async function addProduct(name, quantity, unit, category) {
+            if (!currentUser || !db) return;
+            try {
+                const roomCol = getRoomCollectionRef(currentRoomCode);
+                await addDoc(roomCol, {
+                    name: name.trim(),
+                    quantity: Number(quantity) || 1,
+                    unit: unit || "יח'",
+                    category: category || 'שונות',
+                    purchased: false,
+                    createdAt: serverTimestamp(),
+                    localCreated: Date.now(),
+                    addedBy: currentUser.uid
+                });
+            } catch (err) {
+                console.error("Error adding item:", err);
+                showToast('שגיאה בהוספת המוצר');
+            }
+        }
+
+        async function toggleItemPurchased(itemId, purchasedState) {
+            if (!currentUser || !db) return;
+            try {
+                const itemRef = doc(db, 'artifacts', appId, 'public', 'data', `shopping_room_${currentRoomCode}`, itemId);
+                await updateDoc(itemRef, { purchased: purchasedState });
+            } catch (err) {
+                console.error("Error toggling item:", err);
+                showToast('שגיאה בעדכון הפריט');
+            }
+        }
+
+        async function updateItemQuantity(itemId, currentQty, delta) {
+            if (!currentUser || !db) return;
+            const step = currentQty < 1 ? 0.5 : 1;
+            let nextQty = Math.round((Number(currentQty) + delta * step) * 100) / 100;
+            if (nextQty <= 0) {
+                // If quantity drops to 0 or below, delete the item
+                await deleteItem(itemId);
+                return;
+            }
+            try {
+                const itemRef = doc(db, 'artifacts', appId, 'public', 'data', `shopping_room_${currentRoomCode}`, itemId);
+                await updateDoc(itemRef, { quantity: nextQty });
+            } catch (err) {
+                console.error("Error updating quantity:", err);
+                showToast('שגיאה בעדכון הכמות');
+            }
+        }
+
+        async function deleteItem(itemId) {
+            if (!currentUser || !db) return;
+            try {
+                const itemRef = doc(db, 'artifacts', appId, 'public', 'data', `shopping_room_${currentRoomCode}`, itemId);
+                await deleteDoc(itemRef);
+            } catch (err) {
+                console.error("Error deleting item:", err);
+                showToast('שגיאה במחיקת המוצר');
+            }
+        }
+
+        async function clearAllPurchased() {
+            if (!currentUser || !db) return;
+            const purchasedItems = allItems.filter(item => item.purchased);
+            if (purchasedItems.length === 0) return;
+            try {
+                const deletePromises = purchasedItems.map(item => 
+                    deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `shopping_room_${currentRoomCode}`, item.id))
+                );
+                await Promise.all(deletePromises);
+                showToast(`נוקו ${purchasedItems.length} פריטים שנקנו`);
+            } catch (err) {
+                console.error("Error clearing purchased:", err);
+                showToast('שגיאה בניקוי הפריטים');
+            }
+        }
+
+        // Event Listeners: Add Product Form
+        const addForm = document.getElementById('add-product-form');
+        const nameInput = document.getElementById('product-name');
+        const qtyInput = document.getElementById('product-qty');
+        const unitSelect = document.getElementById('product-unit');
+        const categorySelect = document.getElementById('product-category');
+
+        document.getElementById('form-qty-minus').addEventListener('click', () => {
+            const val = parseFloat(qtyInput.value) || 1;
+            const next = val > 1 ? val - 1 : 0.5;
+            qtyInput.value = next;
+        });
+
+        document.getElementById('form-qty-plus').addEventListener('click', () => {
+            const val = parseFloat(qtyInput.value) || 0;
+            const next = val < 1 ? 1 : val + 1;
+            qtyInput.value = next;
+        });
+
+        addForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = nameInput.value.trim();
+            if (!name) return;
+
+            const qty = parseFloat(qtyInput.value) || 1;
+            const unit = unitSelect.value;
+            const category = categorySelect.value;
+
+            // Reset inputs immediately for snappy mobile UX
+            nameInput.value = '';
+            qtyInput.value = '1';
+            nameInput.focus();
+
+            await addProduct(name, qty, unit, category);
+        });
+
+        // Event Listeners: Category Filters
+        document.querySelectorAll('.filter-chip').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.filter-chip').forEach(b => {
+                    b.classList.remove('bg-slate-800', 'text-white', 'shadow-xs');
+                    b.classList.add('bg-white', 'text-slate-600', 'border', 'border-slate-200');
+                });
+                btn.classList.remove('bg-white', 'text-slate-600', 'border', 'border-slate-200');
+                btn.classList.add('bg-slate-800', 'text-white', 'shadow-xs');
+
+                activeFilter = btn.dataset.filter;
+                renderList();
+            });
+        });
+
+        // Event Listeners: Clear Purchased
+        document.getElementById('clear-purchased-btn').addEventListener('click', clearAllPurchased);
+
+        // Event Listeners: Copy & Room Modal
+        document.getElementById('copy-room-btn').addEventListener('click', copyRoomCode);
+        document.getElementById('modal-copy-btn').addEventListener('click', copyRoomCode);
+
+        const roomModal = document.getElementById('room-modal');
+        document.getElementById('open-room-modal-btn').addEventListener('click', () => {
+            roomModal.classList.remove('hidden');
+            roomModal.classList.add('flex');
+        });
+
+        document.getElementById('close-room-modal-btn').addEventListener('click', () => {
+            roomModal.classList.add('hidden');
+            roomModal.classList.remove('flex');
+        });
+
+        roomModal.addEventListener('click', (e) => {
+            if (e.target === roomModal) {
+                roomModal.classList.add('hidden');
+                roomModal.classList.remove('flex');
+            }
+        });
+
+        // Join existing room code
+        document.getElementById('join-room-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const rawCode = document.getElementById('room-code-input').value.trim().toUpperCase();
+            if (!/^[A-Z0-9]{4,6}$/.test(rawCode)) {
+                showToast('נא להזין קוד באורך 4 עד 6 אותיות באנגלית או מספרים');
+                return;
+            }
+            updateRoomDisplay(rawCode);
+            subscribeToRoom(rawCode);
+            document.getElementById('room-code-input').value = '';
+            roomModal.classList.add('hidden');
+            roomModal.classList.remove('flex');
+            showToast(`התחברת לרשימה: ${rawCode}`);
+        });
+
+        // Generate random 5-character room code
+        document.getElementById('new-room-btn').addEventListener('click', () => {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 5; i++) {
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            updateRoomDisplay(code);
+            subscribeToRoom(code);
+            roomModal.classList.add('hidden');
+            roomModal.classList.remove('flex');
+            showToast(`נוצרה רשימה חדשה עם קוד: ${code}`);
+        });
+
+        // Start Application
+        initFirebase();
+    </script>
+</body>
+</html>
