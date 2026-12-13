@@ -10,9 +10,21 @@
       darkMode: 'class'
     };
   </script>
+  <style>
+    .dragging-item {
+      opacity: 0.6;
+      transform: scale(1.01);
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.25);
+    }
+    .drag-handle {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+  </style>
 </head>
 <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen text-base sm:text-lg transition-colors duration-200">
-  <div class="max-w-2xl mx-auto p-4 sm:p-5 pb-24">
+  <div class="max-w-2xl mx-auto p-3 sm:p-5 pb-24">
     <!-- כותרת, תאריך נוכחי, מצב כהה וקוד חדר -->
     <header class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 mb-4 shadow-sm space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-3">
@@ -57,7 +69,7 @@
         </div>
       </div>
 
-      <!-- סרגל תאריכון ושמירת היסטוריה לפי תאריך -->
+      <!-- סרגל תאריכון, שמירה ושכפול רשימה -->
       <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
         <div class="flex items-center gap-2 flex-wrap">
           <label for="datePickerInput" class="text-sm sm:text-base font-bold text-slate-700 dark:text-slate-300">
@@ -77,13 +89,20 @@
           </button>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
           <button
             id="saveSnapshotBtn"
             type="button"
-            class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm sm:text-base font-bold shadow-sm transition"
+            class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm sm:text-base font-bold shadow-sm transition"
           >
             💾 שמור רשימה לתאריך
+          </button>
+          <button
+            id="openDuplicateModalBtn"
+            type="button"
+            class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm sm:text-base font-bold shadow-sm transition"
+          >
+            📋 שכפל רשימה
           </button>
         </div>
       </div>
@@ -107,9 +126,9 @@
 
       <div class="grid grid-cols-3 gap-2.5">
         <div class="flex items-center justify-between border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl px-2.5">
-          <button id="decQty" type="button" class="w-9 h-11 text-2xl font-bold text-slate-700 dark:text-slate-200">-</button>
+          <button id="decQty" type="button" class="w-10 h-11 text-2xl font-bold text-slate-700 dark:text-slate-200">-</button>
           <span id="qtyValue" class="font-extrabold text-lg sm:text-xl">1</span>
-          <button id="incQty" type="button" class="w-9 h-11 text-2xl font-bold text-slate-700 dark:text-slate-200">+</button>
+          <button id="incQty" type="button" class="w-10 h-11 text-2xl font-bold text-slate-700 dark:text-slate-200">+</button>
         </div>
 
         <select id="itemUnit" class="px-3 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-base font-medium">
@@ -146,6 +165,7 @@
     <section class="mb-6">
       <div class="flex items-center justify-between mb-2.5">
         <h2 class="font-extrabold text-xl text-slate-800 dark:text-slate-100">לרכישה (<span id="activeCount">0</span>)</h2>
+        <span class="text-xs sm:text-sm text-slate-400 dark:text-slate-500">גרור ב-☰ לשינוי סדר</span>
       </div>
       <ul id="activeList" class="space-y-2.5"></ul>
     </section>
@@ -162,6 +182,98 @@
     </section>
   </div>
 
+  <!-- חלונית אישור לפני מחיקת פריט -->
+  <div id="deleteConfirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-full bg-rose-100 dark:bg-rose-950 text-rose-600 dark:text-rose-400 flex items-center justify-center text-xl font-bold shrink-0">
+          🗑️
+        </div>
+        <div>
+          <h3 class="font-extrabold text-xl text-slate-900 dark:text-slate-100">מחיקת פריט</h3>
+          <p id="deleteConfirmText" class="text-base text-slate-600 dark:text-slate-300 mt-0.5">
+            האם למחוק פריט זה מהרשימה?
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2.5 pt-2">
+        <button
+          id="cancelDeleteBtn"
+          type="button"
+          class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-base transition"
+        >
+          ביטול
+        </button>
+        <button
+          id="confirmDeleteBtn"
+          type="button"
+          class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-base shadow-sm transition"
+        >
+          כן, מחק
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- חלונית שכפול רשימה (תאריכון יעד + בחירת רשימה קיימת) -->
+  <div id="duplicateModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-xl text-slate-900 dark:text-slate-100">📋 שכפול רשימת קניות</h3>
+        <button id="closeDuplicateModalX" type="button" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xl font-bold px-2">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="dupSourceSelect" class="block text-sm sm:text-base font-bold text-slate-700 dark:text-slate-300 mb-1">
+            1. בחר רשימה קיימת לשכפול (מקור):
+          </label>
+          <select
+            id="dupSourceSelect"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-base font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500"
+          ></select>
+          <div id="dupSourcePreview" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1"></div>
+        </div>
+
+        <div>
+          <label for="dupTargetDateInput" class="block text-sm sm:text-base font-bold text-slate-700 dark:text-slate-300 mb-1">
+            2. בחר תאריך יעד מתאריכון:
+          </label>
+          <input
+            id="dupTargetDateInput"
+            type="date"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-base font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500"
+          />
+        </div>
+
+        <label class="flex items-center gap-2.5 cursor-pointer pt-1">
+          <input id="dupResetDoneCheckbox" type="checkbox" checked class="w-5 h-5 accent-amber-600 rounded" />
+          <span class="text-sm sm:text-base text-slate-700 dark:text-slate-300 font-medium">
+            אפס סימוני "נרכש" ברשימה המשוכפלת (הכל לרכישה)
+          </span>
+        </label>
+      </div>
+
+      <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
+        <button
+          id="cancelDuplicateBtn"
+          type="button"
+          class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-base transition"
+        >
+          ביטול
+        </button>
+        <button
+          id="confirmDuplicateBtn"
+          type="button"
+          class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-base shadow-sm transition"
+        >
+          שכפל ועבור לרשימה
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import {
@@ -175,17 +287,15 @@
       get
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-    // החלף את הערכים הבאים בפרטי הפרויקט שלך מתוך Firebase Console -> Project settings
-	const firebaseConfig = {
-	  apiKey: "AIzaSyDe4wc48TgN2CKGJxoCZ9whVH8OjRMEY6E",
-	  authDomain: "shopping-list-sync-27550.firebaseapp.com",
-	  databaseURL: "https://shopping-list-sync-27550-default-rtdb.europe-west1.firebasedatabase.app",
-	  projectId: "shopping-list-sync-27550",
-	  storageBucket: "shopping-list-sync-27550.firebasestorage.app",
-	  messagingSenderId: "341187138499",
-	  appId: "1:341187138499:web:1f199ceb1fb622ec3d2376"
-	};
-
+    const firebaseConfig = {
+      apiKey: "AIzaSyDe4wc48TgN2CKGJxoCZ9whVH8OjRMEY6E",
+      authDomain: "shopping-list-sync-27550.firebaseapp.com",
+      databaseURL: "https://shopping-list-sync-27550-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "shopping-list-sync-27550",
+      storageBucket: "shopping-list-sync-27550.firebasestorage.app",
+      messagingSenderId: "341187138499",
+      appId: "1:341187138499:web:1f199ceb1fb622ec3d2376"
+    };
 
     const syncStatusEl = document.getElementById("syncStatus");
     const headerDateBadge = document.getElementById("headerDateBadge");
@@ -196,6 +306,7 @@
     const datePickerInput = document.getElementById("datePickerInput");
     const todayBtn = document.getElementById("todayBtn");
     const saveSnapshotBtn = document.getElementById("saveSnapshotBtn");
+    const openDuplicateModalBtn = document.getElementById("openDuplicateModalBtn");
     const savedDatesWrap = document.getElementById("savedDatesWrap");
     const savedDatesList = document.getElementById("savedDatesList");
     const addForm = document.getElementById("addForm");
@@ -212,12 +323,31 @@
     const doneCountEl = document.getElementById("doneCount");
     const clearDoneBtn = document.getElementById("clearDoneBtn");
 
+    // רכיבי מודאל אישור מחיקה
+    const deleteConfirmModal = document.getElementById("deleteConfirmModal");
+    const deleteConfirmText = document.getElementById("deleteConfirmText");
+    const cancelDeleteBtn = document.getElementById("cancelDeleteBtn");
+    const confirmDeleteBtn = document.getElementById("confirmDeleteBtn");
+    let pendingDeleteId = null;
+
+    // רכיבי מודאל שכפול רשימה
+    const duplicateModal = document.getElementById("duplicateModal");
+    const closeDuplicateModalX = document.getElementById("closeDuplicateModalX");
+    const dupSourceSelect = document.getElementById("dupSourceSelect");
+    const dupSourcePreview = document.getElementById("dupSourcePreview");
+    const dupTargetDateInput = document.getElementById("dupTargetDateInput");
+    const dupResetDoneCheckbox = document.getElementById("dupResetDoneCheckbox");
+    const cancelDuplicateBtn = document.getElementById("cancelDuplicateBtn");
+    const confirmDuplicateBtn = document.getElementById("confirmDuplicateBtn");
+
     let qty = 1;
     let selectedCategory = "הכל";
     let itemsMap = {};
     let savedDatesMap = {};
+    let allListsByDateMap = {};
     let unsubscribeRoom = null;
     let unsubscribeHistory = null;
+    let unsubscribeAllLists = null;
 
     const categories = ["הכל", "פירות וירקות", "מוצרי חלב", "מאפים", "בשר ודגים", "ניקיון", "שונות"];
 
@@ -270,11 +400,6 @@
     let currentRoom = getRoomCode();
     roomCodeLabel.textContent = currentRoom;
 
-    if (!firebaseConfig.apiKey || firebaseConfig.apiKey === "YOUR_API_KEY" || !firebaseConfig.databaseURL || firebaseConfig.databaseURL.includes("YOUR_PROJECT_ID")) {
-      syncStatusEl.textContent = "חסר firebaseConfig תקין בקוד";
-      syncStatusEl.className = "text-sm text-rose-600 dark:text-rose-400 font-bold";
-    }
-
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
 
@@ -315,6 +440,14 @@
       unsubscribeHistory = onValue(savedRef, (snapshot) => {
         savedDatesMap = snapshot.val() || {};
         renderSavedDates();
+      });
+
+      if (typeof unsubscribeAllLists === "function") {
+        unsubscribeAllLists();
+      }
+      const allListsRef = ref(db, `shoppingRooms/${roomCode}/listsByDate`);
+      unsubscribeAllLists = onValue(allListsRef, (snapshot) => {
+        allListsByDateMap = snapshot.val() || {};
       });
     }
 
@@ -394,6 +527,163 @@
       }, 2000);
     });
 
+    // --- לוגיקת שכפול רשימה ---
+    function getAvailableSourceLists() {
+      const dateSet = new Set([
+        ...Object.keys(allListsByDateMap || {}),
+        ...Object.keys(savedDatesMap || {}),
+        selectedDate
+      ]);
+
+      const sources = [];
+      Array.from(dateSet).sort().reverse().forEach((dIso) => {
+        const fromLive = allListsByDateMap?.[dIso]?.items;
+        const fromSnap = savedDatesMap?.[dIso]?.items;
+        const rawItems = (fromLive && Object.keys(fromLive).length > 0) ? fromLive : (fromSnap || {});
+        const validItems = Object.values(rawItems).filter((it) => it && typeof it === "object");
+        if (validItems.length > 0) {
+          sources.push({
+            dateIso: dIso,
+            count: validItems.length,
+            items: rawItems
+          });
+        }
+      });
+      return sources;
+    }
+
+    function updateDuplicatePreview() {
+      const chosenDate = dupSourceSelect.value;
+      const sources = getAvailableSourceLists();
+      const found = sources.find((s) => s.dateIso === chosenDate);
+      if (!found) {
+        dupSourcePreview.textContent = "אין פריטים ברשימה שנבחרה.";
+        return;
+      }
+      const names = Object.values(found.items)
+        .filter((it) => it && typeof it === "object")
+        .slice(0, 5)
+        .map((it) => it.name)
+        .join(", ");
+      const extra = found.count > 5 ? ` ועוד ${found.count - 5}...` : "";
+      dupSourcePreview.textContent = `כולל ${found.count} פריטים: ${names}${extra}`;
+    }
+
+    openDuplicateModalBtn.addEventListener("click", () => {
+      const sources = getAvailableSourceLists();
+      dupSourceSelect.innerHTML = "";
+
+      if (sources.length === 0) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = "לא נמצאו רשימות קיימות לשכפול";
+        dupSourceSelect.appendChild(opt);
+        confirmDuplicateBtn.disabled = true;
+        confirmDuplicateBtn.classList.add("opacity-50", "cursor-not-allowed");
+      } else {
+        confirmDuplicateBtn.disabled = false;
+        confirmDuplicateBtn.classList.remove("opacity-50", "cursor-not-allowed");
+        sources.forEach((src) => {
+          const opt = document.createElement("option");
+          opt.value = src.dateIso;
+          const isCurrentLabel = src.dateIso === selectedDate ? " (מוצגת כעת)" : "";
+          opt.textContent = `${formatDisplayDate(src.dateIso)} — ${src.count} פריטים${isCurrentLabel}`;
+          dupSourceSelect.appendChild(opt);
+        });
+        if (sources.some((s) => s.dateIso === selectedDate)) {
+          dupSourceSelect.value = selectedDate;
+        }
+      }
+
+      dupTargetDateInput.value = getTodayISO();
+      updateDuplicatePreview();
+      duplicateModal.classList.remove("hidden");
+      duplicateModal.classList.add("flex");
+    });
+
+    dupSourceSelect.addEventListener("change", updateDuplicatePreview);
+
+    function closeDuplicateModal() {
+      duplicateModal.classList.add("hidden");
+      duplicateModal.classList.remove("flex");
+    }
+
+    closeDuplicateModalX.addEventListener("click", closeDuplicateModal);
+    cancelDuplicateBtn.addEventListener("click", closeDuplicateModal);
+    duplicateModal.addEventListener("click", (e) => {
+      if (e.target === duplicateModal) closeDuplicateModal();
+    });
+
+    confirmDuplicateBtn.addEventListener("click", async () => {
+      const sourceDate = dupSourceSelect.value;
+      const targetDate = dupTargetDateInput.value;
+      if (!sourceDate || !targetDate) return;
+
+      const sources = getAvailableSourceLists();
+      const sourceObj = sources.find((s) => s.dateIso === sourceDate);
+      if (!sourceObj) return;
+
+      const resetDone = dupResetDoneCheckbox.checked;
+      const targetRef = ref(db, getItemsPath(currentRoom, targetDate));
+      const existingTargetSnap = await get(targetRef);
+      const existingTargetItems = existingTargetSnap.val() || {};
+      const existingWeights = Object.values(existingTargetItems)
+        .filter((it) => it && typeof it === "object")
+        .map(getSortWeight);
+      let baseOrder = existingWeights.length > 0 ? Math.max(...existingWeights) + 1000 : Date.now();
+
+      const sortedSourceEntries = Object.entries(sourceObj.items)
+        .filter(([, it]) => it && typeof it === "object")
+        .sort((a, b) => getSortWeight(a[1]) - getSortWeight(b[1]));
+
+      for (const [, item] of sortedSourceEntries) {
+        const newItemRef = push(targetRef);
+        await set(newItemRef, {
+          name: item.name,
+          qty: Number(item.qty) || 1,
+          unit: item.unit || "יח'",
+          category: item.category || "שונות",
+          done: resetDone ? false : Boolean(item.done),
+          order: baseOrder,
+          createdAt: Date.now()
+        });
+        baseOrder += 1000;
+      }
+
+      closeDuplicateModal();
+      selectedDate = targetDate;
+      datePickerInput.value = targetDate;
+      subscribeToDateList(currentRoom, selectedDate);
+      renderSavedDates();
+    });
+
+    // --- לוגיקת אישור מחיקה ---
+    function openDeleteConfirm(id, item) {
+      pendingDeleteId = id;
+      deleteConfirmText.textContent = `האם למחוק את "${item.name}" (${item.qty} ${item.unit}) מהרשימה?`;
+      deleteConfirmModal.classList.remove("hidden");
+      deleteConfirmModal.classList.add("flex");
+    }
+
+    function closeDeleteConfirm() {
+      pendingDeleteId = null;
+      deleteConfirmModal.classList.add("hidden");
+      deleteConfirmModal.classList.remove("flex");
+    }
+
+    cancelDeleteBtn.addEventListener("click", closeDeleteConfirm);
+    deleteConfirmModal.addEventListener("click", (e) => {
+      if (e.target === deleteConfirmModal) closeDeleteConfirm();
+    });
+
+    confirmDeleteBtn.addEventListener("click", async () => {
+      if (!pendingDeleteId) return;
+      const idToDelete = pendingDeleteId;
+      closeDeleteConfirm();
+      const basePath = getItemsPath(currentRoom, selectedDate);
+      await remove(ref(db, `${basePath}/${idToDelete}`));
+    });
+
     incQtyBtn.addEventListener("click", () => {
       qty += 1;
       qtyValueEl.textContent = String(qty);
@@ -433,10 +723,20 @@
       }
     });
 
+    function getSortWeight(item) {
+      if (typeof item.order === "number") return item.order;
+      return item.createdAt || 0;
+    }
+
     addForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const name = itemNameInput.value.trim();
       if (!name) return;
+
+      const existingWeights = Object.values(itemsMap)
+        .filter((it) => it && typeof it === "object")
+        .map(getSortWeight);
+      const nextOrder = existingWeights.length > 0 ? Math.max(...existingWeights) + 1000 : Date.now();
 
       const itemsRef = ref(db, getItemsPath(currentRoom, selectedDate));
       const newItemRef = push(itemsRef);
@@ -446,6 +746,7 @@
         unit: itemUnitSelect.value,
         category: itemCategorySelect.value,
         done: false,
+        order: nextOrder,
         createdAt: Date.now()
       });
 
@@ -488,13 +789,92 @@
       });
     }
 
+    async function persistListOrder(ulElement) {
+      const rows = Array.from(ulElement.querySelectorAll("li[data-id]"));
+      const updates = {};
+      const basePath = getItemsPath(currentRoom, selectedDate);
+      rows.forEach((row, idx) => {
+        const id = row.dataset.id;
+        const newOrder = (idx + 1) * 1000;
+        if (itemsMap[id]) {
+          itemsMap[id].order = newOrder;
+        }
+        updates[`${basePath}/${id}/order`] = newOrder;
+      });
+      if (Object.keys(updates).length > 0) {
+        await update(ref(db), updates);
+      }
+    }
+
+    // גרירה להזזת פריטים למעלה/למטה (מותאם למסך מגע ולעכבר)
+    function attachDragAndDrop(ulElement) {
+      let draggedLi = null;
+
+      ulElement.addEventListener("pointerdown", (e) => {
+        const handle = e.target.closest(".drag-handle");
+        if (!handle) return;
+        const li = handle.closest("li[data-id]");
+        if (!li) return;
+
+        e.preventDefault();
+        draggedLi = li;
+        draggedLi.classList.add("dragging-item");
+        handle.setPointerCapture(e.pointerId);
+
+        const onPointerMove = (moveEvent) => {
+          if (!draggedLi) return;
+          const siblings = Array.from(ulElement.querySelectorAll("li[data-id]")).filter((el) => el !== draggedLi);
+          for (const sib of siblings) {
+            const rect = sib.getBoundingClientRect();
+            const midY = rect.top + rect.height / 2;
+            if (moveEvent.clientY < midY && (draggedLi.compareDocumentPosition(sib) & Node.DOCUMENT_POSITION_PRECEDING)) {
+              ulElement.insertBefore(draggedLi, sib);
+              break;
+            } else if (moveEvent.clientY > midY && (draggedLi.compareDocumentPosition(sib) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+              ulElement.insertBefore(draggedLi, sib.nextSibling);
+              break;
+            }
+          }
+        };
+
+        const onPointerUp = async () => {
+          handle.removeEventListener("pointermove", onPointerMove);
+          handle.removeEventListener("pointerup", onPointerUp);
+          handle.removeEventListener("pointercancel", onPointerUp);
+          if (draggedLi) {
+            draggedLi.classList.remove("dragging-item");
+            draggedLi = null;
+            await persistListOrder(ulElement);
+          }
+        };
+
+        handle.addEventListener("pointermove", onPointerMove);
+        handle.addEventListener("pointerup", onPointerUp);
+        handle.addEventListener("pointercancel", onPointerUp);
+      });
+    }
+
+    attachDragAndDrop(activeListEl);
+    attachDragAndDrop(doneListEl);
+
     function createItemRow(id, item) {
       const basePath = getItemsPath(currentRoom, selectedDate);
       const li = document.createElement("li");
-      li.className = "flex items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm";
+      li.dataset.id = id;
+      li.className = "flex items-center justify-between gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl py-2.5 pr-2 pl-1 sm:py-3 sm:pr-3 sm:pl-1.5 shadow-sm transition-transform";
 
-      const left = document.createElement("div");
-      left.className = "flex items-center gap-3.5 min-w-0 flex-1 cursor-pointer";
+      // צד ימין (תחילת השורה ב-RTL): ידית גרירה + תיבת סימון + שם הפריט - כמות ויחידה באותה שורה ובאותו גודל
+      const rightGroup = document.createElement("div");
+      rightGroup.className = "flex items-center gap-1.5 min-w-0 flex-1";
+
+      const dragHandle = document.createElement("button");
+      dragHandle.type = "button";
+      dragHandle.title = "גרור למעלה או למטה לשינוי סדר";
+      dragHandle.className = "drag-handle px-1 py-2 text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 cursor-grab active:cursor-grabbing text-xl leading-none shrink-0";
+      dragHandle.textContent = "☰";
+
+      const clickArea = document.createElement("div");
+      clickArea.className = "flex items-center gap-2 min-w-0 flex-1 cursor-pointer";
 
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
@@ -502,49 +882,63 @@
       checkbox.className = "w-6 h-6 accent-emerald-600 cursor-pointer shrink-0";
 
       const textWrap = document.createElement("div");
-      textWrap.className = "min-w-0";
+      textWrap.className = "min-w-0 flex-1";
 
-      const title = document.createElement("div");
-      title.className = `font-bold text-lg sm:text-xl truncate ${
+      // שם הפריט - כמות ויחידה באותה שורה ובאותו גודל (כמות בצהוב במצב כהה)
+      const mainLine = document.createElement("div");
+      mainLine.className = `flex items-baseline flex-wrap gap-x-1.5 font-bold text-lg sm:text-xl leading-snug ${
         item.done ? "line-through text-slate-400 dark:text-slate-500" : "text-slate-900 dark:text-slate-100"
       }`;
-      title.textContent = item.name;
+
+      const nameSpan = document.createElement("span");
+      nameSpan.className = "break-words";
+      nameSpan.textContent = item.name;
+
+      const dashSpan = document.createElement("span");
+      dashSpan.className = item.done
+        ? "text-slate-400 dark:text-slate-500 shrink-0"
+        : "text-slate-400 dark:text-slate-400 shrink-0";
+      dashSpan.textContent = "-";
+
+      const qtySpan = document.createElement("span");
+      qtySpan.className = item.done
+        ? "text-slate-400 dark:text-slate-500 shrink-0"
+        : "text-emerald-700 dark:text-yellow-400 shrink-0";
+      qtySpan.textContent = `${item.qty} ${item.unit}`;
+
+      mainLine.appendChild(nameSpan);
+      mainLine.appendChild(dashSpan);
+      mainLine.appendChild(qtySpan);
 
       const meta = document.createElement("div");
-      meta.className = "text-sm sm:text-base text-slate-500 dark:text-slate-400 font-medium";
-      meta.textContent = `${item.qty} ${item.unit} · ${item.category}`;
+      meta.className = "text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium";
+      meta.textContent = item.category;
 
-      textWrap.appendChild(title);
+      textWrap.appendChild(mainLine);
       textWrap.appendChild(meta);
-      left.appendChild(checkbox);
-      left.appendChild(textWrap);
+      clickArea.appendChild(checkbox);
+      clickArea.appendChild(textWrap);
 
-      left.addEventListener("click", async () => {
+      clickArea.addEventListener("click", async () => {
         await update(ref(db, `${basePath}/${id}`), {
           done: !Boolean(item.done)
         });
       });
 
-      const controls = document.createElement("div");
-      controls.className = "flex items-center gap-1.5 shrink-0";
+      rightGroup.appendChild(dragHandle);
+      rightGroup.appendChild(clickArea);
 
-      const minusBtn = document.createElement("button");
-      minusBtn.type = "button";
-      minusBtn.className = "w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-extrabold text-lg";
-      minusBtn.textContent = "-";
-      minusBtn.addEventListener("click", async (e) => {
-        e.stopPropagation();
-        const nextQty = (Number(item.qty) || 1) - 1;
-        if (nextQty <= 0) {
-          await remove(ref(db, `${basePath}/${id}`));
-        } else {
-          await update(ref(db, `${basePath}/${id}`), { qty: nextQty });
-        }
-      });
+      // צד שמאל (סוף השורה ב-RTL): כפתורי + ו- מוגדלים אנכית, ומחיקה צמודה לשמאל עם אישור
+      const leftControls = document.createElement("div");
+      leftControls.className = "flex items-center gap-1 shrink-0";
+
+      const qtyCol = document.createElement("div");
+      qtyCol.className = "flex flex-col gap-1.5";
 
       const plusBtn = document.createElement("button");
       plusBtn.type = "button";
-      plusBtn.className = "w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-extrabold text-lg";
+      plusBtn.title = "הוסף כמות";
+      plusBtn.className = "w-10 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-extrabold text-xl leading-none flex items-center justify-center transition";
       plusBtn.textContent = "+";
       plusBtn.addEventListener("click", async (e) => {
         e.stopPropagation();
@@ -552,21 +946,39 @@
         await update(ref(db, `${basePath}/${id}`), { qty: nextQty });
       });
 
-      const delBtn = document.createElement("button");
-      delBtn.type = "button";
-      delBtn.className = "w-9 h-9 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 font-extrabold text-lg";
-      delBtn.textContent = "✕";
-      delBtn.addEventListener("click", async (e) => {
+      const minusBtn = document.createElement("button");
+      minusBtn.type = "button";
+      minusBtn.title = "הפחת כמות";
+      minusBtn.className = "w-10 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-extrabold text-xl leading-none flex items-center justify-center transition";
+      minusBtn.textContent = "-";
+      minusBtn.addEventListener("click", async (e) => {
         e.stopPropagation();
-        await remove(ref(db, `${basePath}/${id}`));
+        const nextQty = (Number(item.qty) || 1) - 1;
+        if (nextQty <= 0) {
+          openDeleteConfirm(id, item);
+        } else {
+          await update(ref(db, `${basePath}/${id}`), { qty: nextQty });
+        }
       });
 
-      controls.appendChild(minusBtn);
-      controls.appendChild(plusBtn);
-      controls.appendChild(delBtn);
+      qtyCol.appendChild(plusBtn);
+      qtyCol.appendChild(minusBtn);
 
-      li.appendChild(left);
-      li.appendChild(controls);
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.title = "מחק פריט";
+      delBtn.className = "w-8 h-14 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 font-extrabold text-lg flex items-center justify-center transition";
+      delBtn.textContent = "✕";
+      delBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openDeleteConfirm(id, item);
+      });
+
+      leftControls.appendChild(qtyCol);
+      leftControls.appendChild(delBtn);
+
+      li.appendChild(rightGroup);
+      li.appendChild(leftControls);
       return li;
     }
 
@@ -578,7 +990,7 @@
       const entries = Object.entries(itemsMap)
         .filter(([, item]) => item && typeof item === "object")
         .filter(([, item]) => selectedCategory === "הכל" || item.category === selectedCategory)
-        .sort((a, b) => (a[1].createdAt || 0) - (b[1].createdAt || 0));
+        .sort((a, b) => getSortWeight(a[1]) - getSortWeight(b[1]));
 
       let activeNum = 0;
       let doneNum = 0;
