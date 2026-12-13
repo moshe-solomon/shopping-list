@@ -319,6 +319,95 @@
     </div>
   </div>
 
+  <!-- חלון עריכת פריט (נפתח בלחיצה ארוכה של 1 שניה על שורת הפריט) -->
+  <div id="editItemModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5">
+        <h3 class="font-extrabold text-xl text-slate-900 dark:text-slate-100">✏️ עריכת פריט</h3>
+        <button id="closeEditModalX" type="button" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-bold text-base flex items-center justify-center shrink-0">
+          ✕
+        </button>
+      </div>
+
+      <form id="editItemForm" class="space-y-3.5">
+        <div>
+          <label for="editItemName" class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
+            שם הפריט
+          </label>
+          <input
+            id="editItemName"
+            type="text"
+            required
+            class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-lg font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
+              כמות
+            </label>
+            <div class="flex items-center justify-between border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl px-2 h-11">
+              <button id="editDecQty" type="button" class="w-9 h-9 text-xl font-bold text-slate-700 dark:text-slate-200">-</button>
+              <span id="editQtyValue" class="font-extrabold text-lg">1</span>
+              <button id="editIncQty" type="button" class="w-9 h-9 text-xl font-bold text-slate-700 dark:text-slate-200">+</button>
+            </div>
+          </div>
+
+          <div>
+            <label for="editItemUnit" class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
+              יחידה
+            </label>
+            <select
+              id="editItemUnit"
+              class="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-base font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              <option value="יח'">יח'</option>
+              <option value='ק"ג'>ק"ג</option>
+              <option value="גרם">גרם</option>
+              <option value="ליטר">ליטר</option>
+              <option value="מארז">מארז</option>
+              <option value="בקבוק">בקבוק</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="editItemCategory" class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
+            קטגוריה
+          </label>
+          <select
+            id="editItemCategory"
+            class="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-base font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          >
+            <option value="שונות">📦 שונות</option>
+            <option value="פירות וירקות">🥦 פירות וירקות</option>
+            <option value="מוצרי חלב">🧀 מוצרי חלב</option>
+            <option value="מאפים">🥖 מאפים</option>
+            <option value="בשר ודגים">🥩 בשר ודגים</option>
+            <option value="ניקיון">🧼 ניקיון</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <button
+            id="cancelEditItemBtn"
+            type="button"
+            class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-base transition"
+          >
+            ביטול
+          </button>
+          <button
+            type="submit"
+            class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-base shadow-sm transition"
+          >
+            שמור שינויים
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- חלונית אישור לפני מחיקת פריט בודד -->
   <div id="deleteConfirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-xs p-4">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
@@ -510,6 +599,20 @@
     const moveTopBtn = document.getElementById("moveTopBtn");
     const moveBottomBtn = document.getElementById("moveBottomBtn");
     let quickMoveTarget = null; // { id, isDone }
+
+    // רכיבי חלון עריכת פריט (לחיצה ארוכה של 1 שניה על הפריט)
+    const editItemModal = document.getElementById("editItemModal");
+    const closeEditModalX = document.getElementById("closeEditModalX");
+    const editItemForm = document.getElementById("editItemForm");
+    const editItemName = document.getElementById("editItemName");
+    const editDecQty = document.getElementById("editDecQty");
+    const editIncQty = document.getElementById("editIncQty");
+    const editQtyValue = document.getElementById("editQtyValue");
+    const editItemUnit = document.getElementById("editItemUnit");
+    const editItemCategory = document.getElementById("editItemCategory");
+    const cancelEditItemBtn = document.getElementById("cancelEditItemBtn");
+    let editingItemId = null;
+    let editQty = 1;
 
     // רכיבי מודאל אישור מחיקה בודדת
     const deleteConfirmModal = document.getElementById("deleteConfirmModal");
@@ -1435,7 +1538,7 @@
           const doneFlag = isDoneGroup;
           finishDrag();
           openQuickMoveModal(idToMove, doneFlag);
-        }, 1000);
+        }, 2000);
 
         handle.addEventListener("pointermove", onPointerMove);
         handle.addEventListener("pointerup", finishDrag);
@@ -1446,7 +1549,126 @@
       });
     }
 
+    // --- לוגיקת עריכת פריט (לחיצה ארוכה של 1 שניה על שורת הפריט) ---
+    function openEditItemModal(id) {
+      const item = itemsMap[id];
+      if (!item) return;
+      editingItemId = id;
+      editQty = Math.max(1, Number(item.qty) || 1);
+      editItemName.value = item.name || "";
+      editQtyValue.textContent = String(editQty);
+      editItemUnit.value = item.unit || "יח'";
+      editItemCategory.value = item.category || "שונות";
+      editItemModal.classList.remove("hidden");
+      editItemModal.classList.add("flex");
+      setTimeout(() => editItemName.focus(), 30);
+    }
+
+    function closeEditItemModal() {
+      editingItemId = null;
+      editItemModal.classList.add("hidden");
+      editItemModal.classList.remove("flex");
+    }
+
+    editDecQty.addEventListener("click", () => {
+      if (editQty > 1) {
+        editQty -= 1;
+        editQtyValue.textContent = String(editQty);
+      }
+    });
+
+    editIncQty.addEventListener("click", () => {
+      editQty += 1;
+      editQtyValue.textContent = String(editQty);
+    });
+
+    closeEditModalX.addEventListener("click", closeEditItemModal);
+    cancelEditItemBtn.addEventListener("click", closeEditItemModal);
+    editItemModal.addEventListener("click", (e) => {
+      if (e.target === editItemModal) closeEditItemModal();
+    });
+
+    editItemForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!editingItemId) return;
+      const trimmedName = editItemName.value.trim();
+      if (!trimmedName) return;
+
+      const idToUpdate = editingItemId;
+      const payload = {
+        name: trimmedName,
+        qty: editQty,
+        unit: editItemUnit.value,
+        category: editItemCategory.value
+      };
+
+      closeEditItemModal();
+      const basePath = getItemsPath(currentRoom, selectedDate);
+      await update(ref(db, `${basePath}/${idToUpdate}`), payload);
+    });
+
+    function attachRowLongPressEdit(ulElement) {
+      let timerId = null;
+      let startX = 0;
+      let startY = 0;
+      let activeRow = null;
+      let triggered = false;
+
+      const clearTimer = () => {
+        if (timerId !== null) {
+          clearTimeout(timerId);
+          timerId = null;
+        }
+        if (activeRow) {
+          activeRow.classList.remove("ring-2", "ring-emerald-400");
+          activeRow = null;
+        }
+      };
+
+      ulElement.addEventListener("pointerdown", (e) => {
+        if (Date.now() < justDraggedUntil) return;
+        if (e.target.closest(".drag-handle, button, input[type='checkbox'], select")) return;
+        const li = e.target.closest("li[data-id]");
+        if (!li) return;
+
+        clearTimer();
+        activeRow = li;
+        startX = e.clientX;
+        startY = e.clientY;
+        triggered = false;
+        activeRow.classList.add("ring-2", "ring-emerald-400");
+
+        const itemId = li.dataset.id;
+        timerId = setTimeout(() => {
+          triggered = true;
+          const idToEdit = itemId;
+          clearTimer();
+          justDraggedUntil = Date.now() + 300;
+          openEditItemModal(idToEdit);
+        }, 1000);
+      });
+
+      ulElement.addEventListener("pointermove", (e) => {
+        if (timerId === null) return;
+        if (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10) {
+          clearTimer();
+        }
+      });
+
+      ulElement.addEventListener("pointerup", clearTimer);
+      ulElement.addEventListener("pointercancel", clearTimer);
+      ulElement.addEventListener("contextmenu", (e) => {
+        if (e.target.closest("li[data-id]") && !e.target.closest(".drag-handle, button, input[type='checkbox'], select")) {
+          if (triggered) {
+            e.preventDefault();
+          }
+        }
+      });
+    }
+
     attachDragAndDrop(activeListEl);
+    attachRowLongPressEdit(activeListEl);
+    attachRowLongPressEdit(doneListEl);
     attachDragAndDrop(doneListEl);
 
     function createItemRow(id, item) {
