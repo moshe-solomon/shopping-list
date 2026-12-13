@@ -24,6 +24,43 @@
       -webkit-user-select: none;
       -webkit-touch-callout: none;
     }
+
+    /* פופאפ תאריכון מותאם לסימון תאריכים שבהם קיימת רשימה */
+    .custom-cal-popover {
+      position: fixed;
+      z-index: 60;
+      width: min(340px, calc(100vw - 24px));
+      border-radius: 1rem;
+      padding: 0.9rem;
+      box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.45);
+    }
+    .cal-day-btn {
+      height: 2.35rem;
+      border-radius: 0.65rem;
+      font-weight: 700;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: transform 0.1s ease, background-color 0.15s ease;
+    }
+    .cal-day-btn:active {
+      transform: scale(0.95);
+    }
+    .cal-has-list {
+      background-color: #fef08a !important; /* yellow-200 - צהוב בהיר */
+      color: #422006 !important; /* dark amber/brown for crisp contrast */
+      border: 1.5px solid #eab308 !important;
+    }
+    .dark .cal-has-list {
+      background-color: #fde047 !important; /* yellow-300 - צהוב בהיר ובולט */
+      color: #1e293b !important; /* slate-800 */
+      border: 1.5px solid #facc15 !important;
+    }
+    .cal-selected-ring {
+      box-shadow: 0 0 0 2.5px #0284c7, 0 0 0 4.5px rgba(2, 132, 199, 0.25);
+    }
   </style>
 </head>
 <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen text-base sm:text-lg transition-colors duration-200">
@@ -73,17 +110,20 @@
         </button>
       </div>
 
-      <!-- שורה מלאה: בורר תאריך + כפתור היום -->
+      <!-- שורה מלאה: בורר תאריך (עם תאריכון צבוע בצהוב לימים שיש בהם רשימה) + כפתור היום -->
       <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
         <div class="grid grid-cols-[auto_1fr_auto] gap-2 items-center">
-          <label for="datePickerInput" class="text-sm sm:text-base font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">
+          <label for="openCalendarBtn" class="text-sm sm:text-base font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">
             📅 תאריך:
           </label>
-          <input
-            id="datePickerInput"
-            type="date"
-            class="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-base font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
-          />
+          <button
+            id="openCalendarBtn"
+            type="button"
+            class="w-full h-11 px-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/70 text-slate-900 dark:text-slate-100 text-base font-bold flex items-center justify-between gap-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition"
+          >
+            <span id="datePickerDisplay">--/--/----</span>
+            <span class="text-xs px-2 py-0.5 rounded-md bg-yellow-200 text-amber-950 font-extrabold">תאריכון</span>
+          </button>
           <button
             id="todayBtn"
             type="button"
@@ -118,6 +158,41 @@
         <div id="savedDatesList" class="flex gap-2 overflow-x-auto pb-1"></div>
       </div>
     </header>
+
+    <!-- פופאפ תאריכון חודשי עם סימון צהוב לימים שבהם קיימת רשימה -->
+    <div id="calendarPopover" class="custom-cal-popover hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100">
+      <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200 dark:border-slate-800">
+        <button id="calPrevMonthBtn" type="button" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-extrabold text-lg flex items-center justify-center">
+          ›
+        </button>
+        <div id="calMonthTitle" class="font-extrabold text-base sm:text-lg text-center"></div>
+        <button id="calNextMonthBtn" type="button" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-extrabold text-lg flex items-center justify-center">
+          ‹
+        </button>
+      </div>
+
+      <div class="grid grid-cols-7 gap-1 text-center text-xs font-bold text-slate-500 dark:text-slate-400 pt-2 pb-1">
+        <div>א'</div>
+        <div>ב'</div>
+        <div>ג'</div>
+        <div>ד'</div>
+        <div>ה'</div>
+        <div>ו'</div>
+        <div>ש'</div>
+      </div>
+
+      <div id="calDaysGrid" class="grid grid-cols-7 gap-1.5 pt-1"></div>
+
+      <div class="mt-3 pt-2.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs font-semibold">
+        <div class="flex items-center gap-1.5">
+          <span class="inline-block w-4 h-4 rounded bg-yellow-200 dark:bg-yellow-300 border border-yellow-500"></span>
+          <span>קיימת רשימה בתאריך</span>
+        </div>
+        <button id="calCloseBtn" type="button" class="px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-bold">
+          סגור
+        </button>
+      </div>
+    </div>
 
     <!-- טופס הוספת פריט -->
     <form id="addForm" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 mb-4 shadow-sm space-y-3.5">
@@ -342,7 +417,14 @@
     const roomCodeLabel = document.getElementById("roomCodeLabel");
     const roomBtn = document.getElementById("roomBtn");
     const copyRoomBtn = document.getElementById("copyRoomBtn");
-    const datePickerInput = document.getElementById("datePickerInput");
+    const openCalendarBtn = document.getElementById("openCalendarBtn");
+    const datePickerDisplay = document.getElementById("datePickerDisplay");
+    const calendarPopover = document.getElementById("calendarPopover");
+    const calPrevMonthBtn = document.getElementById("calPrevMonthBtn");
+    const calNextMonthBtn = document.getElementById("calNextMonthBtn");
+    const calMonthTitle = document.getElementById("calMonthTitle");
+    const calDaysGrid = document.getElementById("calDaysGrid");
+    const calCloseBtn = document.getElementById("calCloseBtn");
     const todayBtn = document.getElementById("todayBtn");
     const saveSnapshotBtn = document.getElementById("saveSnapshotBtn");
     const openDuplicateModalBtn = document.getElementById("openDuplicateModalBtn");
@@ -396,6 +478,10 @@
     let justDraggedUntil = 0;
 
     const categories = ["הכל", "פירות וירקות", "מוצרי חלב", "מאפים", "בשר ודגים", "ניקיון", "שונות"];
+    const hebrewMonths = [
+      "ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני",
+      "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"
+    ];
 
     // עיצוב כהה / בהיר
     function applyTheme(theme) {
@@ -430,9 +516,168 @@
       return `${d}/${m}/${y}`;
     }
 
+    function toISO(year, month0, day) {
+      const m = String(month0 + 1).padStart(2, "0");
+      const d = String(day).padStart(2, "0");
+      return `${year}-${m}-${d}`;
+    }
+
     let selectedDate = getTodayISO();
-    datePickerInput.value = selectedDate;
-    headerDateBadge.textContent = formatDisplayDate(selectedDate);
+    let calYear = Number(selectedDate.split("-")[0]);
+    let calMonth0 = Number(selectedDate.split("-")[1]) - 1;
+
+    function syncDateLabels(isoStr) {
+      const formatted = formatDisplayDate(isoStr);
+      headerDateBadge.textContent = formatted;
+      datePickerDisplay.textContent = formatted;
+    }
+
+    syncDateLabels(selectedDate);
+
+    // בדיקה האם קיימת רשימה בפועל בתאריך נתון
+    function hasListOnDate(isoStr) {
+      const liveItems = allListsByDateMap?.[isoStr]?.items;
+      if (liveItems && typeof liveItems === "object") {
+        const count = Object.values(liveItems).filter((it) => it && typeof it === "object").length;
+        if (count > 0) return true;
+      }
+      const snapItems = savedDatesMap?.[isoStr]?.items;
+      if (snapItems && typeof snapItems === "object") {
+        const count = Object.values(snapItems).filter((it) => it && typeof it === "object").length;
+        if (count > 0) return true;
+      }
+      if (isoStr === selectedDate) {
+        const currentCount = Object.values(itemsMap || {}).filter((it) => it && typeof it === "object").length;
+        if (currentCount > 0) return true;
+      }
+      return false;
+    }
+
+    function renderCalendarPopover() {
+      calMonthTitle.textContent = `${hebrewMonths[calMonth0]} ${calYear}`;
+      calDaysGrid.innerHTML = "";
+
+      const firstDayOfWeek = new Date(calYear, calMonth0, 1).getDay();
+      const daysInMonth = new Date(calYear, calMonth0 + 1, 0).getDate();
+      const todayIso = getTodayISO();
+
+      for (let i = 0; i < firstDayOfWeek; i++) {
+        const spacer = document.createElement("div");
+        calDaysGrid.appendChild(spacer);
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const isoStr = toISO(calYear, calMonth0, day);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = String(day);
+
+        const existsList = hasListOnDate(isoStr);
+        const isSelected = isoStr === selectedDate;
+        const isToday = isoStr === todayIso;
+
+        let classes = "cal-day-btn bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700";
+        if (existsList) {
+          classes = "cal-day-btn cal-has-list";
+        }
+        if (isSelected) {
+          classes += " cal-selected-ring";
+        } else if (isToday && !existsList) {
+          classes += " ring-1 ring-emerald-500";
+        }
+
+        btn.className = classes;
+        btn.title = existsList ? `${formatDisplayDate(isoStr)} — קיימת רשימה` : formatDisplayDate(isoStr);
+
+        btn.addEventListener("click", () => {
+          selectedDate = isoStr;
+          syncDateLabels(selectedDate);
+          closeCalendarPopover();
+          subscribeToDateList(currentRoom, selectedDate);
+          renderSavedDates();
+        });
+
+        calDaysGrid.appendChild(btn);
+      }
+    }
+
+    function positionCalendarPopover() {
+      const rect = openCalendarBtn.getBoundingClientRect();
+      const popWidth = Math.min(340, window.innerWidth - 24);
+      const popHeight = 350;
+
+      let left = rect.left + (rect.width / 2) - (popWidth / 2);
+      left = Math.max(12, Math.min(left, window.innerWidth - popWidth - 12));
+
+      let top = rect.bottom + 8;
+      if (top + popHeight > window.innerHeight - 12) {
+        top = Math.max(12, rect.top - popHeight - 8);
+      }
+
+      calendarPopover.style.left = `${left}px`;
+      calendarPopover.style.top = `${top}px`;
+    }
+
+    function openCalendarPopover() {
+      const [yStr, mStr] = selectedDate.split("-");
+      calYear = Number(yStr) || new Date().getFullYear();
+      calMonth0 = (Number(mStr) || new Date().getMonth() + 1) - 1;
+      renderCalendarPopover();
+      positionCalendarPopover();
+      calendarPopover.classList.remove("hidden");
+    }
+
+    function closeCalendarPopover() {
+      calendarPopover.classList.add("hidden");
+    }
+
+    openCalendarBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!calendarPopover.classList.contains("hidden")) {
+        closeCalendarPopover();
+      } else {
+        openCalendarPopover();
+      }
+    });
+
+    calPrevMonthBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      calMonth0 -= 1;
+      if (calMonth0 < 0) {
+        calMonth0 = 11;
+        calYear -= 1;
+      }
+      renderCalendarPopover();
+    });
+
+    calNextMonthBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      calMonth0 += 1;
+      if (calMonth0 > 11) {
+        calMonth0 = 0;
+        calYear += 1;
+      }
+      renderCalendarPopover();
+    });
+
+    calCloseBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      closeCalendarPopover();
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!calendarPopover.classList.contains("hidden") &&
+          !calendarPopover.contains(e.target) &&
+          !openCalendarBtn.contains(e.target)) {
+        closeCalendarPopover();
+      }
+    });
+
+    window.addEventListener("resize", () => {
+      if (!calendarPopover.classList.contains("hidden")) {
+        positionCalendarPopover();
+      }
+    });
 
     function getRoomCode() {
       const params = new URLSearchParams(window.location.search);
@@ -457,7 +702,7 @@
       if (typeof unsubscribeRoom === "function") {
         unsubscribeRoom();
       }
-      headerDateBadge.textContent = formatDisplayDate(dateIso);
+      syncDateLabels(dateIso);
       const roomRef = ref(db, getItemsPath(roomCode, dateIso));
       syncStatusEl.textContent = `טוען רשימה לתאריך ${formatDisplayDate(dateIso)}...`;
       syncStatusEl.className = "text-sm text-emerald-700 dark:text-emerald-400 font-medium";
@@ -469,6 +714,9 @@
           syncStatusEl.textContent = `מחובר ומסונכרן (${formatDisplayDate(dateIso)})`;
           syncStatusEl.className = "text-sm text-emerald-700 dark:text-emerald-400 font-semibold";
           render();
+          if (!calendarPopover.classList.contains("hidden")) {
+            renderCalendarPopover();
+          }
         },
         (error) => {
           console.error("Firebase Realtime DB error:", error);
@@ -486,6 +734,9 @@
       unsubscribeHistory = onValue(savedRef, (snapshot) => {
         savedDatesMap = snapshot.val() || {};
         renderSavedDates();
+        if (!calendarPopover.classList.contains("hidden")) {
+          renderCalendarPopover();
+        }
       });
 
       if (typeof unsubscribeAllLists === "function") {
@@ -494,6 +745,9 @@
       const allListsRef = ref(db, `shoppingRooms/${roomCode}/listsByDate`);
       unsubscribeAllLists = onValue(allListsRef, (snapshot) => {
         allListsByDateMap = snapshot.val() || {};
+        if (!calendarPopover.classList.contains("hidden")) {
+          renderCalendarPopover();
+        }
       });
     }
 
@@ -520,8 +774,7 @@
         btn.textContent = count !== "" ? `${formatDisplayDate(dIso)} (${count})` : formatDisplayDate(dIso);
         btn.addEventListener("click", async () => {
           selectedDate = dIso;
-          datePickerInput.value = dIso;
-          headerDateBadge.textContent = formatDisplayDate(dIso);
+          syncDateLabels(selectedDate);
           subscribeToDateList(currentRoom, selectedDate);
           renderSavedDates();
 
@@ -536,22 +789,15 @@
       });
     }
 
-    datePickerInput.addEventListener("change", () => {
-      if (!datePickerInput.value) return;
-      selectedDate = datePickerInput.value;
-      subscribeToDateList(currentRoom, selectedDate);
-      renderSavedDates();
-    });
-
     todayBtn.addEventListener("click", () => {
       selectedDate = getTodayISO();
-      datePickerInput.value = selectedDate;
+      syncDateLabels(selectedDate);
       subscribeToDateList(currentRoom, selectedDate);
       renderSavedDates();
     });
 
     saveSnapshotBtn.addEventListener("click", async () => {
-      const targetDate = datePickerInput.value || getTodayISO();
+      const targetDate = selectedDate || getTodayISO();
       const entries = Object.entries(itemsMap).filter(([, item]) => item && typeof item === "object");
 
       const snapshotPayload = {
@@ -698,7 +944,7 @@
 
       closeDuplicateModal();
       selectedDate = targetDate;
-      datePickerInput.value = targetDate;
+      syncDateLabels(selectedDate);
       subscribeToDateList(currentRoom, selectedDate);
       renderSavedDates();
     });
@@ -1004,7 +1250,7 @@
       const textWrap = document.createElement("div");
       textWrap.className = "min-w-0 flex-1";
 
-      // שם הפריט - כמות ויחידה באותה שורה ובאותו גודל גופן (כמות בצהוב במצב כהה)
+      // שם הפריט - כמות ויחידה באותה שורה ובאותו גודל גופן (כמות בצהוב בהיר)
       const mainLine = document.createElement("div");
       mainLine.className = `flex items-baseline flex-wrap gap-x-1.5 font-bold text-lg sm:text-xl leading-snug ${
         item.done ? "line-through text-slate-400 dark:text-slate-500" : "text-slate-900 dark:text-slate-100"
@@ -1023,7 +1269,7 @@
       const qtySpan = document.createElement("span");
       qtySpan.className = item.done
         ? "text-slate-400 dark:text-slate-500 shrink-0"
-        : "text-emerald-700 dark:text-yellow-400 shrink-0";
+        : "text-amber-500 dark:text-yellow-200 shrink-0";
       qtySpan.textContent = `${item.qty} ${item.unit}`;
 
       mainLine.appendChild(nameSpan);
