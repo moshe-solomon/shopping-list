@@ -12,14 +12,17 @@
   </script>
   <style>
     .dragging-item {
-      opacity: 0.6;
-      transform: scale(1.01);
-      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.25);
+      opacity: 0.72;
+      transform: scale(1.015);
+      box-shadow: 0 12px 24px -6px rgba(0, 0, 0, 0.35);
+      border-color: #10b981 !important;
+      z-index: 20;
     }
     .drag-handle {
       touch-action: none;
       user-select: none;
       -webkit-user-select: none;
+      -webkit-touch-callout: none;
     }
   </style>
 </head>
@@ -348,6 +351,7 @@
     let unsubscribeRoom = null;
     let unsubscribeHistory = null;
     let unsubscribeAllLists = null;
+    let justDraggedUntil = 0;
 
     const categories = ["הכל", "פירות וירקות", "מוצרי חלב", "מאפים", "בשר ודגים", "ניקיון", "שונות"];
 
@@ -806,9 +810,72 @@
       }
     }
 
+    function clearAllDraggingStates() {
+      document.querySelectorAll(".dragging-item").forEach((el) => {
+        el.classList.remove("dragging-item");
+      });
+      if (window.getSelection) {
+        const sel = window.getSelection();
+        if (sel && sel.removeAllRanges) {
+          sel.removeAllRanges();
+        }
+      }
+    }
+
     // גרירה להזזת פריטים למעלה/למטה (מותאם למסך מגע ולעכבר)
     function attachDragAndDrop(ulElement) {
       let draggedLi = null;
+      let activeHandle = null;
+      let activePointerId = null;
+
+      const finishDrag = async () => {
+        const finishedLi = draggedLi;
+        const handleEl = activeHandle;
+        const ptrId = activePointerId;
+
+        draggedLi = null;
+        activeHandle = null;
+        activePointerId = null;
+
+        if (handleEl) {
+          handleEl.removeEventListener("pointermove", onPointerMove);
+          handleEl.removeEventListener("pointerup", finishDrag);
+          handleEl.removeEventListener("pointercancel", finishDrag);
+          handleEl.removeEventListener("lostpointercapture", finishDrag);
+          if (ptrId !== null && handleEl.hasPointerCapture && handleEl.hasPointerCapture(ptrId)) {
+            try { handleEl.releasePointerCapture(ptrId); } catch {}
+          }
+          handleEl.blur();
+        }
+        window.removeEventListener("pointerup", finishDrag);
+        window.removeEventListener("pointercancel", finishDrag);
+
+        if (finishedLi) {
+          finishedLi.classList.remove("dragging-item");
+        }
+        clearAllDraggingStates();
+        justDraggedUntil = Date.now() + 250;
+
+        if (finishedLi) {
+          await persistListOrder(ulElement);
+        }
+      };
+
+      const onPointerMove = (moveEvent) => {
+        if (!draggedLi) return;
+        const siblings = Array.from(ulElement.querySelectorAll("li[data-id]")).filter((el) => el !== draggedLi);
+        for (const sib of siblings) {
+          const rect = sib.getBoundingClientRect();
+          const midY = rect.top + rect.height / 2;
+          if (moveEvent.clientY < midY && (draggedLi.compareDocumentPosition(sib) & Node.DOCUMENT_POSITION_PRECEDING)) {
+            ulElement.insertBefore(draggedLi, sib);
+            break;
+          } else if (moveEvent.clientY > midY && (draggedLi.compareDocumentPosition(sib) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+            ulElement.insertBefore(draggedLi, sib.nextSibling);
+            break;
+          }
+        }
+      };
 
       ulElement.addEventListener("pointerdown", (e) => {
         const handle = e.target.closest(".drag-handle");
@@ -817,40 +884,24 @@
         if (!li) return;
 
         e.preventDefault();
+        e.stopPropagation();
+        clearAllDraggingStates();
+
         draggedLi = li;
+        activeHandle = handle;
+        activePointerId = e.pointerId;
         draggedLi.classList.add("dragging-item");
-        handle.setPointerCapture(e.pointerId);
 
-        const onPointerMove = (moveEvent) => {
-          if (!draggedLi) return;
-          const siblings = Array.from(ulElement.querySelectorAll("li[data-id]")).filter((el) => el !== draggedLi);
-          for (const sib of siblings) {
-            const rect = sib.getBoundingClientRect();
-            const midY = rect.top + rect.height / 2;
-            if (moveEvent.clientY < midY && (draggedLi.compareDocumentPosition(sib) & Node.DOCUMENT_POSITION_PRECEDING)) {
-              ulElement.insertBefore(draggedLi, sib);
-              break;
-            } else if (moveEvent.clientY > midY && (draggedLi.compareDocumentPosition(sib) & Node.DOCUMENT_POSITION_FOLLOWING)) {
-              ulElement.insertBefore(draggedLi, sib.nextSibling);
-              break;
-            }
-          }
-        };
-
-        const onPointerUp = async () => {
-          handle.removeEventListener("pointermove", onPointerMove);
-          handle.removeEventListener("pointerup", onPointerUp);
-          handle.removeEventListener("pointercancel", onPointerUp);
-          if (draggedLi) {
-            draggedLi.classList.remove("dragging-item");
-            draggedLi = null;
-            await persistListOrder(ulElement);
-          }
-        };
+        try {
+          handle.setPointerCapture(e.pointerId);
+        } catch {}
 
         handle.addEventListener("pointermove", onPointerMove);
-        handle.addEventListener("pointerup", onPointerUp);
-        handle.addEventListener("pointercancel", onPointerUp);
+        handle.addEventListener("pointerup", finishDrag);
+        handle.addEventListener("pointercancel", finishDrag);
+        handle.addEventListener("lostpointercapture", finishDrag);
+        window.addEventListener("pointerup", finishDrag);
+        window.addEventListener("pointercancel", finishDrag);
       });
     }
 
@@ -873,12 +924,13 @@
       dragHandle.className = "drag-handle px-1 py-2 text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 cursor-grab active:cursor-grabbing text-xl leading-none shrink-0";
       dragHandle.textContent = "☰";
 
-      const clickArea = document.createElement("div");
-      clickArea.className = "flex items-center gap-2 min-w-0 flex-1 cursor-pointer";
+      const infoArea = document.createElement("div");
+      infoArea.className = "flex items-center gap-2 min-w-0 flex-1";
 
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
       checkbox.checked = Boolean(item.done);
+      checkbox.setAttribute("aria-label", `סמן את ${item.name} כנרכש`);
       checkbox.className = "w-6 h-6 accent-emerald-600 cursor-pointer shrink-0";
 
       const textWrap = document.createElement("div");
@@ -916,17 +968,27 @@
 
       textWrap.appendChild(mainLine);
       textWrap.appendChild(meta);
-      clickArea.appendChild(checkbox);
-      clickArea.appendChild(textWrap);
+      infoArea.appendChild(checkbox);
+      infoArea.appendChild(textWrap);
 
-      clickArea.addEventListener("click", async () => {
+      // שינוי סטטוס "נרכש" מתבצע אך ורק דרך סימון הצ'קבוקס עצמו
+      checkbox.addEventListener("click", (e) => {
+        e.stopPropagation();
+      });
+
+      checkbox.addEventListener("change", async (e) => {
+        e.stopPropagation();
+        if (Date.now() < justDraggedUntil) {
+          checkbox.checked = Boolean(item.done);
+          return;
+        }
         await update(ref(db, `${basePath}/${id}`), {
-          done: !Boolean(item.done)
+          done: Boolean(checkbox.checked)
         });
       });
 
       rightGroup.appendChild(dragHandle);
-      rightGroup.appendChild(clickArea);
+      rightGroup.appendChild(infoArea);
 
       // צד שמאל (סוף השורה ב-RTL): כפתורי + ו- מוגדלים אנכית, ומחיקה צמודה לשמאל עם אישור
       const leftControls = document.createElement("div");
@@ -1008,6 +1070,7 @@
 
       activeCountEl.textContent = String(activeNum);
       doneCountEl.textContent = String(doneNum);
+      clearAllDraggingStates();
     }
 
     subscribeToDateList(currentRoom, selectedDate);
